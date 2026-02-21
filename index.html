@@ -1,0 +1,1564 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rent Tracker</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    
+    <!-- Firebase SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --primary-green: #10b981;
+            --primary-teal: #0d9488;
+            --dark-green: #047857;
+            --light-green: #d1fae5;
+            --bg-white: #ffffff;
+            --text-dark: #1f2937;
+            --text-gray: #6b7280;
+            --text-light: #9ca3af;
+            --border-color: #e5e7eb;
+            --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #10b981 0%, #0d9488 100%);
+            min-height: 100vh;
+            padding-bottom: 80px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        /* Loading Overlay */
+        .loading-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(16, 185, 129, 0.9);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 9999;
+            transition: opacity 0.3s ease;
+        }
+
+        .loading-overlay.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .loading-spinner {
+            width: 60px;
+            height: 60px;
+            border: 4px solid rgba(255, 255, 255, 0.3);
+            border-top-color: white;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* Header */
+        .header {
+            color: white;
+            padding: 40px 20px 30px;
+            text-align: left;
+        }
+
+        .month-label {
+            font-size: 1rem;
+            font-weight: 500;
+            margin-bottom: 8px;
+            opacity: 0.9;
+        }
+
+        .app-title {
+            font-size: 2.5rem;
+            font-weight: 800;
+            margin-bottom: 30px;
+        }
+
+        /* Stats Cards */
+        .stats-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+
+        .stat-card {
+            background: rgba(255, 255, 255, 0.2);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 24px;
+            color: white;
+            transition: all 0.3s ease;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-4px);
+            background: rgba(255, 255, 255, 0.25);
+        }
+
+        .stat-icon {
+            font-size: 1.5rem;
+            margin-bottom: 12px;
+        }
+
+        .stat-label {
+            font-size: 0.9rem;
+            font-weight: 500;
+            margin-bottom: 8px;
+            opacity: 0.9;
+        }
+
+        .stat-value {
+            font-size: 2rem;
+            font-weight: 700;
+        }
+
+        /* Main Content Card */
+        .content-card {
+            background: white;
+            border-radius: 30px 30px 0 0;
+            padding: 32px 20px 20px;
+            min-height: 60vh;
+            box-shadow: var(--shadow-lg);
+        }
+
+        /* Owner Split Section */
+        .owner-split {
+            background: #f9fafb;
+            border-radius: 16px;
+            padding: 24px;
+            margin-bottom: 32px;
+        }
+
+        .owner-split-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 20px;
+            color: var(--text-dark);
+        }
+
+        .owner-split-header svg {
+            width: 24px;
+            height: 24px;
+            color: var(--primary-green);
+        }
+
+        .owner-split-header h3 {
+            font-size: 1.1rem;
+            font-weight: 600;
+        }
+
+        .owners-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+        }
+
+        .owner-box {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            text-align: center;
+        }
+
+        .owner-name {
+            color: var(--text-gray);
+            font-size: 0.9rem;
+            margin-bottom: 8px;
+        }
+
+        .owner-amount {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--text-dark);
+            margin-bottom: 4px;
+        }
+
+        .owner-expected {
+            font-size: 0.85rem;
+            color: var(--text-light);
+        }
+
+        /* Navigation Tabs */
+        .nav-tabs {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 24px;
+            background: #f3f4f6;
+            padding: 6px;
+            border-radius: 12px;
+            overflow-x: auto;
+        }
+
+        .nav-tab {
+            flex: 1;
+            min-width: 120px;
+            padding: 12px 20px;
+            background: transparent;
+            border: none;
+            color: var(--text-gray);
+            font-size: 0.95rem;
+            font-weight: 600;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            white-space: nowrap;
+        }
+
+        .nav-tab:hover {
+            color: var(--text-dark);
+            background: rgba(16, 185, 129, 0.1);
+        }
+
+        .nav-tab.active {
+            background: var(--primary-green);
+            color: white;
+        }
+
+        /* Content Sections */
+        .content-section {
+            display: none;
+            animation: fadeIn 0.4s ease;
+        }
+
+        .content-section.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Section Header */
+        .section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        .section-title {
+            font-size: 1.3rem;
+            font-weight: 700;
+            color: var(--text-dark);
+        }
+
+        /* Buttons */
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 12px;
+            font-size: 0.95rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-family: inherit;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn-primary {
+            background: var(--primary-green);
+            color: white;
+            box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
+        }
+
+        .btn-primary:hover {
+            background: var(--dark-green);
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(16, 185, 129, 0.4);
+        }
+
+        .btn-secondary {
+            background: #f3f4f6;
+            color: var(--text-dark);
+        }
+
+        .btn-secondary:hover {
+            background: #e5e7eb;
+        }
+
+        .btn-small {
+            padding: 8px 16px;
+            font-size: 0.875rem;
+        }
+
+        /* Date Filter */
+        .date-filter {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            flex-wrap: wrap;
+            background: #f9fafb;
+            padding: 16px;
+            border-radius: 12px;
+            margin-bottom: 24px;
+        }
+
+        .date-filter label {
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: var(--text-dark);
+        }
+
+        .date-filter input[type="date"] {
+            padding: 10px 14px;
+            border: 2px solid var(--border-color);
+            border-radius: 8px;
+            font-family: inherit;
+            font-size: 0.9rem;
+            color: var(--text-dark);
+            transition: all 0.3s ease;
+        }
+
+        .date-filter input[type="date"]:focus {
+            outline: none;
+            border-color: var(--primary-green);
+        }
+
+        /* Properties/Tenants List */
+        .properties-section {
+            margin-bottom: 32px;
+        }
+
+        .properties-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .properties-title {
+            font-size: 1.2rem;
+            font-weight: 700;
+            color: var(--text-dark);
+        }
+
+        .tenant-card {
+            background: #f9fafb;
+            border-radius: 16px;
+            padding: 20px;
+            margin-bottom: 12px;
+            transition: all 0.3s ease;
+            border: 2px solid transparent;
+        }
+
+        .tenant-card:hover {
+            border-color: var(--primary-green);
+            box-shadow: var(--shadow);
+        }
+
+        .tenant-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 12px;
+        }
+
+        .tenant-info h4 {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: var(--text-dark);
+            margin-bottom: 4px;
+        }
+
+        .tenant-info p {
+            color: var(--text-gray);
+            font-size: 0.9rem;
+        }
+
+        .tenant-amount {
+            text-align: right;
+        }
+
+        .tenant-rent {
+            font-size: 1.3rem;
+            font-weight: 700;
+            color: var(--primary-green);
+        }
+
+        .tenant-share {
+            font-size: 0.85rem;
+            color: var(--text-light);
+        }
+
+        .tenant-meta {
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+            margin-top: 12px;
+            padding-top: 12px;
+            border-top: 1px solid var(--border-color);
+        }
+
+        .tenant-meta-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.85rem;
+            color: var(--text-gray);
+        }
+
+        .property-badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 6px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+
+        .property-badge.commercial {
+            background: #fef3c7;
+            color: #92400e;
+        }
+
+        .property-badge.residential {
+            background: #dbeafe;
+            color: #1e40af;
+        }
+
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 6px 12px;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            font-weight: 600;
+        }
+
+        .status-badge.paid {
+            background: #d1fae5;
+            color: #065f46;
+        }
+
+        .status-badge.pending {
+            background: #fef3c7;
+            color: #92400e;
+        }
+
+        .status-badge.overdue {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+
+        /* Charts */
+        .charts-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 24px;
+            margin-bottom: 32px;
+        }
+
+        .chart-card {
+            background: #f9fafb;
+            border-radius: 16px;
+            padding: 24px;
+        }
+
+        .chart-title {
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: var(--text-dark);
+            margin-bottom: 20px;
+        }
+
+        .chart-container {
+            position: relative;
+            height: 250px;
+        }
+
+        /* Payment Table */
+        .payment-table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0 8px;
+        }
+
+        .payment-table thead th {
+            text-align: left;
+            padding: 12px 16px;
+            color: var(--text-gray);
+            font-weight: 600;
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .payment-table tbody tr {
+            background: #f9fafb;
+            transition: all 0.3s ease;
+        }
+
+        .payment-table tbody tr:hover {
+            background: #f3f4f6;
+            transform: translateX(4px);
+        }
+
+        .payment-table tbody td {
+            padding: 16px;
+            border-top: 1px solid var(--border-color);
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .payment-table tbody td:first-child {
+            border-left: 1px solid var(--border-color);
+            border-top-left-radius: 12px;
+            border-bottom-left-radius: 12px;
+        }
+
+        .payment-table tbody td:last-child {
+            border-right: 1px solid var(--border-color);
+            border-top-right-radius: 12px;
+            border-bottom-right-radius: 12px;
+        }
+
+        /* Modal */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(4px);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background: white;
+            border-radius: 24px;
+            padding: 32px;
+            max-width: 500px;
+            width: 100%;
+            max-height: 90vh;
+            overflow-y: auto;
+            box-shadow: var(--shadow-lg);
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 24px;
+        }
+
+        .modal-title {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--text-dark);
+        }
+
+        .close-btn {
+            background: #f3f4f6;
+            border: none;
+            color: var(--text-gray);
+            font-size: 1.5rem;
+            cursor: pointer;
+            width: 36px;
+            height: 36px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            transition: all 0.3s ease;
+        }
+
+        .close-btn:hover {
+            background: #e5e7eb;
+            color: var(--text-dark);
+        }
+
+        /* Form */
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-label {
+            display: block;
+            margin-bottom: 8px;
+            color: var(--text-dark);
+            font-weight: 600;
+            font-size: 0.9rem;
+        }
+
+        .form-input, .form-select {
+            width: 100%;
+            padding: 12px 16px;
+            background: #f9fafb;
+            border: 2px solid var(--border-color);
+            border-radius: 10px;
+            color: var(--text-dark);
+            font-size: 1rem;
+            font-family: inherit;
+            transition: all 0.3s ease;
+        }
+
+        .form-input:focus, .form-select:focus {
+            outline: none;
+            border-color: var(--primary-green);
+            background: white;
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+        }
+
+        /* Success Message */
+        .success-message {
+            background: #d1fae5;
+            border: 2px solid var(--primary-green);
+            color: #065f46;
+            padding: 14px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            display: none;
+            font-weight: 500;
+        }
+
+        .success-message.show {
+            display: block;
+        }
+
+        /* Empty State */
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+        }
+
+        .empty-icon {
+            width: 80px;
+            height: 80px;
+            background: #f3f4f6;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 20px;
+            font-size: 2rem;
+        }
+
+        .empty-state h3 {
+            font-size: 1.2rem;
+            color: var(--text-dark);
+            margin-bottom: 8px;
+        }
+
+        .empty-state p {
+            color: var(--text-gray);
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .app-title {
+                font-size: 2rem;
+            }
+
+            .stat-value {
+                font-size: 1.5rem;
+            }
+
+            .content-card {
+                border-radius: 24px 24px 0 0;
+                padding: 24px 16px 16px;
+            }
+
+            .nav-tabs {
+                overflow-x: auto;
+                -webkit-overflow-scrolling: touch;
+            }
+
+            .payment-table {
+                display: block;
+                overflow-x: auto;
+            }
+
+            .charts-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Loading Overlay -->
+    <div class="loading-overlay" id="loadingOverlay">
+        <div class="loading-spinner"></div>
+    </div>
+
+    <div class="container">
+        <header class="header">
+            <div class="month-label" id="headerMonth"></div>
+            <h1 class="app-title">Rent Tracker</h1>
+            
+            <div class="stats-row">
+                <div class="stat-card">
+                    <div class="stat-icon">📈</div>
+                    <div class="stat-label">Expected</div>
+                    <div class="stat-value" id="expectedAmount">₹0</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">🏠</div>
+                    <div class="stat-label">Received</div>
+                    <div class="stat-value" id="receivedAmount">₹0</div>
+                </div>
+            </div>
+        </header>
+
+        <div class="content-card">
+            <!-- Owner Split Section -->
+            <div class="owner-split">
+                <div class="owner-split-header">
+                    <svg fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"/>
+                    </svg>
+                    <h3>Owner Split (50-50)</h3>
+                </div>
+                <div class="owners-grid">
+                    <div class="owner-box">
+                        <div class="owner-name">Owner 1</div>
+                        <div class="owner-amount" id="owner1Amount">₹0</div>
+                        <div class="owner-expected">Expected: <span id="owner1Expected">₹0</span></div>
+                    </div>
+                    <div class="owner-box">
+                        <div class="owner-name">Owner 2</div>
+                        <div class="owner-amount" id="owner2Amount">₹0</div>
+                        <div class="owner-expected">Expected: <span id="owner2Expected">₹0</span></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Navigation -->
+            <nav class="nav-tabs">
+                <button class="nav-tab active" onclick="switchTab('properties')">Properties</button>
+                <button class="nav-tab" onclick="switchTab('payments')">Payment History</button>
+                <button class="nav-tab" onclick="switchTab('reports')">Reports</button>
+            </nav>
+
+            <!-- Properties Section -->
+            <div id="properties" class="content-section active">
+                <div class="section-header">
+                    <h2 class="section-title">Properties (<span id="propertyCount">0</span>)</h2>
+                    <button class="btn btn-primary btn-small" onclick="openAddPropertyModal()">+ Add</button>
+                </div>
+                <div id="propertiesList"></div>
+            </div>
+
+            <!-- Payment History Section -->
+            <div id="payments" class="content-section">
+                <div class="section-header">
+                    <h2 class="section-title">Payment History</h2>
+                </div>
+                
+                <div class="date-filter">
+                    <label>From:</label>
+                    <input type="date" id="filterStartDate">
+                    <label>To:</label>
+                    <input type="date" id="filterEndDate">
+                    <button class="btn btn-secondary btn-small" onclick="applyDateFilter()">Apply Filter</button>
+                    <button class="btn btn-secondary btn-small" onclick="clearDateFilter()">Clear</button>
+                </div>
+
+                <div id="paymentsList"></div>
+            </div>
+
+            <!-- Reports Section -->
+            <div id="reports" class="content-section">
+                <div class="section-header">
+                    <h2 class="section-title">Financial Reports</h2>
+                </div>
+
+                <div class="date-filter">
+                    <label>From:</label>
+                    <input type="date" id="reportStartDate">
+                    <label>To:</label>
+                    <input type="date" id="reportEndDate">
+                    <button class="btn btn-secondary btn-small" onclick="updateReports()">Update Reports</button>
+                    <button class="btn btn-secondary btn-small" onclick="clearReportFilter()">Show All Time</button>
+                </div>
+
+                <div class="charts-grid">
+                    <div class="chart-card">
+                        <h3 class="chart-title">Collection Overview</h3>
+                        <div class="chart-container">
+                            <canvas id="collectionChart"></canvas>
+                        </div>
+                    </div>
+                    <div class="chart-card">
+                        <h3 class="chart-title">Property Breakdown</h3>
+                        <div class="chart-container">
+                            <canvas id="propertyChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="charts-grid">
+                    <div class="chart-card">
+                        <h3 class="chart-title">Monthly Trend</h3>
+                        <div class="chart-container">
+                            <canvas id="trendChart"></canvas>
+                        </div>
+                    </div>
+                    <div class="chart-card">
+                        <h3 class="chart-title">Payment Status</h3>
+                        <div class="chart-container">
+                            <canvas id="statusChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="reportStats"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Add Property Modal -->
+    <div id="addPropertyModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title">Add Property/Tenant</h2>
+                <button class="close-btn" onclick="closeModal('addPropertyModal')">&times;</button>
+            </div>
+            <div class="success-message" id="propertySuccess">Property added successfully!</div>
+            <form onsubmit="addProperty(event)">
+                <div class="form-group">
+                    <label class="form-label">Tenant Name</label>
+                    <input type="text" class="form-input" id="tenantName" required placeholder="Enter tenant name">
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">Property Type</label>
+                        <select class="form-select" id="propertyType" required>
+                            <option value="">Select type</option>
+                            <option value="commercial">Commercial</option>
+                            <option value="residential">Residential</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Unit Number</label>
+                        <input type="text" class="form-input" id="unitNumber" required placeholder="e.g., Unit 101">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">Monthly Rent (₹)</label>
+                        <input type="number" class="form-input" id="rentAmount" step="1" required placeholder="0">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Due Date (Day)</label>
+                        <input type="number" class="form-input" id="dueDate" min="1" max="31" required placeholder="e.g., 5">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Contact (Optional)</label>
+                    <input type="text" class="form-input" id="tenantContact" placeholder="Phone or email">
+                </div>
+                <button type="submit" class="btn btn-primary" style="width: 100%;">Add Property</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Mark Payment Modal -->
+    <div id="markPaymentModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title">Mark Rent as Paid</h2>
+                <button class="close-btn" onclick="closeModal('markPaymentModal')">&times;</button>
+            </div>
+            <div class="success-message" id="paymentSuccess">Payment recorded successfully!</div>
+            <form onsubmit="markPayment(event)">
+                <input type="hidden" id="paymentPropertyId">
+                <input type="hidden" id="paymentMonth">
+                
+                <div class="form-group">
+                    <label class="form-label">Tenant</label>
+                    <input type="text" class="form-input" id="paymentTenantName" readonly>
+                </div>
+                
+                <div class="form-group">
+                    <label class="form-label">Amount</label>
+                    <input type="text" class="form-input" id="paymentAmount" readonly>
+                </div>
+                
+                <div class="form-group">
+                    <label class="form-label">Payment Date</label>
+                    <input type="date" class="form-input" id="paymentDate" required>
+                </div>
+                
+                <div class="form-group">
+                    <label class="form-label">Payment Method</label>
+                    <select class="form-select" id="paymentMethod" required>
+                        <option value="">Select method</option>
+                        <option value="cash">Cash</option>
+                        <option value="bank_transfer">Bank Transfer</option>
+                        <option value="upi">UPI</option>
+                        <option value="check">Check</option>
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label class="form-label">Notes (Optional)</label>
+                    <input type="text" class="form-input" id="paymentNotes" placeholder="Add any notes">
+                </div>
+                
+                <button type="submit" class="btn btn-primary" style="width: 100%;">Confirm Payment</button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // Firebase Configuration
+        const firebaseConfig = {
+            apiKey: "AIzaSyBLwV7eFQk0UrBAR8cef2g85QVDFqRadkM",
+            authDomain: "rent-tracker-10ff3.firebaseapp.com",
+            projectId: "rent-tracker-10ff3",
+            storageBucket: "rent-tracker-10ff3.firebasestorage.app",
+            messagingSenderId: "295400897663",
+            appId: "1:295400897663:web:f7207d7ecf188d5529d34a",
+            measurementId: "G-9MNPMFJGR7"
+        };
+
+        // Initialize Firebase
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+
+        // Collections
+        const propertiesCollection = db.collection('properties');
+        const paymentsCollection = db.collection('payments');
+
+        // Local state
+        let properties = [];
+        let payments = [];
+        let currentMonth = new Date();
+        let filterStartDate = null;
+        let filterEndDate = null;
+        let reportStartDate = null;
+        let reportEndDate = null;
+        let charts = {};
+
+        // Loading overlay
+        function showLoading() {
+            document.getElementById('loadingOverlay').classList.remove('hidden');
+        }
+
+        function hideLoading() {
+            document.getElementById('loadingOverlay').classList.add('hidden');
+        }
+
+        // Load data from Firestore
+        async function loadData() {
+            showLoading();
+            try {
+                // Load properties
+                const propertiesSnapshot = await propertiesCollection.orderBy('addedDate', 'desc').get();
+                properties = propertiesSnapshot.docs.map(doc => ({
+                    id: doc.id,
+                    ...doc.data()
+                }));
+
+                // Load payments
+                const paymentsSnapshot = await paymentsCollection.orderBy('recordedDate', 'desc').get();
+                payments = paymentsSnapshot.docs.map(doc => ({
+                    id: doc.id,
+                    ...doc.data()
+                }));
+
+                updateHeaderMonth();
+                renderAll();
+            } catch (error) {
+                console.error('Error loading data:', error);
+                alert('Error loading data. Please check your internet connection and Firebase setup.');
+            } finally {
+                hideLoading();
+            }
+        }
+
+        // Update header month
+        function updateHeaderMonth() {
+            const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+            document.getElementById('headerMonth').textContent = `${months[currentMonth.getMonth()]} ${currentMonth.getFullYear()}`;
+        }
+
+        // Switch tabs
+        function switchTab(tabName) {
+            document.querySelectorAll('.nav-tab').forEach(tab => tab.classList.remove('active'));
+            document.querySelectorAll('.content-section').forEach(section => section.classList.remove('active'));
+            
+            event.target.classList.add('active');
+            document.getElementById(tabName).classList.add('active');
+            
+            if (tabName === 'reports') {
+                setTimeout(() => updateReports(), 100);
+            }
+        }
+
+        // Modal functions
+        function openAddPropertyModal() {
+            document.getElementById('addPropertyModal').classList.add('active');
+        }
+
+        function openMarkPaymentModal(propertyId) {
+            const property = properties.find(p => p.id === propertyId);
+            if (!property) return;
+
+            document.getElementById('paymentPropertyId').value = propertyId;
+            document.getElementById('paymentMonth').value = getMonthKey(currentMonth);
+            document.getElementById('paymentTenantName').value = `${property.name} - ${property.unit}`;
+            document.getElementById('paymentAmount').value = `₹${property.rent}`;
+            document.getElementById('paymentDate').valueAsDate = new Date();
+            
+            document.getElementById('markPaymentModal').classList.add('active');
+        }
+
+        function closeModal(modalId) {
+            document.getElementById(modalId).classList.remove('active');
+            document.getElementById('propertySuccess')?.classList.remove('show');
+            document.getElementById('paymentSuccess')?.classList.remove('show');
+            
+            if (modalId === 'addPropertyModal') {
+                document.querySelector('#addPropertyModal form').reset();
+            } else if (modalId === 'markPaymentModal') {
+                document.querySelector('#markPaymentModal form').reset();
+            }
+        }
+
+        // Add property to Firestore
+        async function addProperty(event) {
+            event.preventDefault();
+            showLoading();
+            
+            try {
+                const property = {
+                    name: document.getElementById('tenantName').value.trim(),
+                    propertyType: document.getElementById('propertyType').value,
+                    unit: document.getElementById('unitNumber').value.trim(),
+                    rent: parseInt(document.getElementById('rentAmount').value),
+                    dueDate: parseInt(document.getElementById('dueDate').value),
+                    contact: document.getElementById('tenantContact').value.trim(),
+                    addedDate: firebase.firestore.FieldValue.serverTimestamp()
+                };
+                
+                await propertiesCollection.add(property);
+                
+                document.getElementById('propertySuccess').classList.add('show');
+                
+                setTimeout(async () => {
+                    closeModal('addPropertyModal');
+                    await loadData();
+                }, 1500);
+            } catch (error) {
+                console.error('Error adding property:', error);
+                alert('Error adding property. Please try again.');
+            } finally {
+                hideLoading();
+            }
+        }
+
+        // Mark payment in Firestore
+        async function markPayment(event) {
+            event.preventDefault();
+            showLoading();
+            
+            try {
+                const payment = {
+                    propertyId: document.getElementById('paymentPropertyId').value,
+                    month: document.getElementById('paymentMonth').value,
+                    amount: parseInt(document.getElementById('paymentAmount').value.replace('₹', '')),
+                    date: document.getElementById('paymentDate').value,
+                    method: document.getElementById('paymentMethod').value,
+                    notes: document.getElementById('paymentNotes').value.trim(),
+                    recordedDate: firebase.firestore.FieldValue.serverTimestamp()
+                };
+                
+                await paymentsCollection.add(payment);
+                
+                document.getElementById('paymentSuccess').classList.add('show');
+                
+                setTimeout(async () => {
+                    closeModal('markPaymentModal');
+                    await loadData();
+                }, 1500);
+            } catch (error) {
+                console.error('Error marking payment:', error);
+                alert('Error recording payment. Please try again.');
+            } finally {
+                hideLoading();
+            }
+        }
+
+        // Get month key
+        function getMonthKey(date) {
+            return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+        }
+
+        // Check payment status
+        function getPaymentStatus(propertyId, monthKey) {
+            const payment = payments.find(p => p.propertyId === propertyId && p.month === monthKey);
+            
+            if (payment) {
+                return { status: 'paid', payment };
+            }
+            
+            const property = properties.find(p => p.id === propertyId);
+            if (!property) return { status: 'pending' };
+            
+            const today = new Date();
+            const monthDate = new Date(monthKey + '-01');
+            
+            if (monthDate.getMonth() === today.getMonth() && monthDate.getFullYear() === today.getFullYear()) {
+                if (today.getDate() > property.dueDate + 5) {
+                    return { status: 'overdue' };
+                }
+                return { status: 'pending' };
+            } else if (monthDate < today) {
+                return { status: 'overdue' };
+            }
+            
+            return { status: 'pending' };
+        }
+
+        // Calculate stats
+        function calculateStats(monthKey) {
+            let totalExpected = 0;
+            let totalReceived = 0;
+            
+            properties.forEach(property => {
+                totalExpected += property.rent;
+                const status = getPaymentStatus(property.id, monthKey);
+                if (status.status === 'paid') {
+                    totalReceived += property.rent;
+                }
+            });
+            
+            return {
+                totalExpected,
+                totalReceived,
+                owner1Share: totalReceived * 0.5,
+                owner2Share: totalReceived * 0.5,
+                owner1Expected: totalExpected * 0.5,
+                owner2Expected: totalExpected * 0.5
+            };
+        }
+
+        // Render dashboard stats
+        function renderDashboardStats() {
+            const monthKey = getMonthKey(currentMonth);
+            const stats = calculateStats(monthKey);
+            
+            document.getElementById('expectedAmount').textContent = `₹${stats.totalExpected}`;
+            document.getElementById('receivedAmount').textContent = `₹${stats.totalReceived}`;
+            document.getElementById('owner1Amount').textContent = `₹${stats.owner1Share}`;
+            document.getElementById('owner2Amount').textContent = `₹${stats.owner2Share}`;
+            document.getElementById('owner1Expected').textContent = `₹${stats.owner1Expected}`;
+            document.getElementById('owner2Expected').textContent = `₹${stats.owner2Expected}`;
+        }
+
+        // Render properties
+        function renderProperties() {
+            const container = document.getElementById('propertiesList');
+            document.getElementById('propertyCount').textContent = properties.length;
+            
+            if (properties.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-icon">🏠</div>
+                        <h3>No properties yet</h3>
+                        <p>Add your first property to start tracking rent</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            const monthKey = getMonthKey(currentMonth);
+            let html = '';
+            
+            properties.forEach(property => {
+                const status = getPaymentStatus(property.id, monthKey);
+                const statusClass = status.status;
+                const statusText = status.status === 'paid' ? '✓ Paid' : 
+                                  status.status === 'pending' ? '⏱ Pending' : '⚠ Overdue';
+                
+                html += `
+                    <div class="tenant-card">
+                        <div class="tenant-header">
+                            <div class="tenant-info">
+                                <h4>${property.name}</h4>
+                                <p>${property.unit} • <span class="property-badge ${property.propertyType}">${property.propertyType}</span></p>
+                            </div>
+                            <div class="tenant-amount">
+                                <div class="tenant-rent">₹${property.rent}</div>
+                                <div class="tenant-share">Your share: ₹${property.rent * 0.5}</div>
+                            </div>
+                        </div>
+                        <div class="tenant-meta">
+                            <div class="tenant-meta-item">
+                                📅 Due: ${property.dueDate}${getOrdinalSuffix(property.dueDate)}
+                            </div>
+                            ${property.contact ? `<div class="tenant-meta-item">📞 ${property.contact}</div>` : ''}
+                            <div class="tenant-meta-item">
+                                <span class="status-badge ${statusClass}">${statusText}</span>
+                            </div>
+                            ${status.status !== 'paid' ? 
+                                `<button class="btn btn-primary btn-small" onclick="openMarkPaymentModal('${property.id}')">Mark Paid</button>` :
+                                `<div class="tenant-meta-item" style="color: var(--primary-green); font-weight: 600;">Paid on ${new Date(status.payment.date).toLocaleDateString('en-IN')}</div>`
+                            }
+                        </div>
+                    </div>
+                `;
+            });
+            
+            container.innerHTML = html;
+        }
+
+        // Date filter functions
+        function applyDateFilter() {
+            filterStartDate = document.getElementById('filterStartDate').value;
+            filterEndDate = document.getElementById('filterEndDate').value;
+            renderPaymentHistory();
+        }
+
+        function clearDateFilter() {
+            filterStartDate = null;
+            filterEndDate = null;
+            document.getElementById('filterStartDate').value = '';
+            document.getElementById('filterEndDate').value = '';
+            renderPaymentHistory();
+        }
+
+        // Render payment history
+        function renderPaymentHistory() {
+            const container = document.getElementById('paymentsList');
+            
+            if (payments.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-icon">💳</div>
+                        <h3>No payments yet</h3>
+                        <p>Payment history will appear here</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            let filteredPayments = [...payments];
+            
+            // Apply date filter
+            if (filterStartDate && filterEndDate) {
+                filteredPayments = filteredPayments.filter(p => {
+                    const paymentDate = new Date(p.date);
+                    return paymentDate >= new Date(filterStartDate) && paymentDate <= new Date(filterEndDate);
+                });
+            }
+            
+            filteredPayments.sort((a, b) => new Date(b.date) - new Date(a.date));
+            
+            if (filteredPayments.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-icon">🔍</div>
+                        <h3>No payments found</h3>
+                        <p>No payments in the selected date range</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            let html = `
+                <table class="payment-table">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Tenant</th>
+                            <th>Amount</th>
+                            <th>Method</th>
+                            <th>Your Share</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+            `;
+            
+            filteredPayments.forEach(payment => {
+                const property = properties.find(p => p.id === payment.propertyId);
+                if (!property) return;
+                
+                html += `
+                    <tr>
+                        <td>${new Date(payment.date).toLocaleDateString('en-IN')}</td>
+                        <td>
+                            <strong>${property.name}</strong><br>
+                            <small style="color: var(--text-gray);">${property.unit}</small>
+                        </td>
+                        <td><strong style="color: var(--primary-green);">₹${payment.amount}</strong></td>
+                        <td><span class="property-badge ${property.propertyType}">${payment.method.toUpperCase()}</span></td>
+                        <td><strong style="color: var(--primary-green);">₹${payment.amount * 0.5}</strong></td>
+                    </tr>
+                `;
+            });
+            
+            html += '</tbody></table>';
+            container.innerHTML = html;
+        }
+
+        // Update reports
+        function updateReports() {
+            reportStartDate = document.getElementById('reportStartDate').value;
+            reportEndDate = document.getElementById('reportEndDate').value;
+            renderReports();
+        }
+
+        function clearReportFilter() {
+            reportStartDate = null;
+            reportEndDate = null;
+            document.getElementById('reportStartDate').value = '';
+            document.getElementById('reportEndDate').value = '';
+            renderReports();
+        }
+
+        // Render reports with charts
+        function renderReports() {
+            let filteredPayments = [...payments];
+            
+            // Apply date filter
+            if (reportStartDate && reportEndDate) {
+                filteredPayments = filteredPayments.filter(p => {
+                    const paymentDate = new Date(p.date);
+                    return paymentDate >= new Date(reportStartDate) && paymentDate <= new Date(reportEndDate);
+                });
+            }
+            
+            // Calculate totals
+            let totalCollected = 0;
+            let commercialCollected = 0;
+            let residentialCollected = 0;
+            let paidCount = 0;
+            let pendingCount = 0;
+            let overdueCount = 0;
+            
+            filteredPayments.forEach(payment => {
+                const property = properties.find(p => p.id === payment.propertyId);
+                if (property) {
+                    totalCollected += payment.amount;
+                    if (property.propertyType === 'commercial') {
+                        commercialCollected += payment.amount;
+                    } else {
+                        residentialCollected += payment.amount;
+                    }
+                }
+            });
+            
+            // Count current status
+            const monthKey = getMonthKey(currentMonth);
+            properties.forEach(property => {
+                const status = getPaymentStatus(property.id, monthKey);
+                if (status.status === 'paid') paidCount++;
+                else if (status.status === 'pending') pendingCount++;
+                else overdueCount++;
+            });
+            
+            // Destroy old charts
+            Object.values(charts).forEach(chart => {
+                if (chart) chart.destroy();
+            });
+            
+            // Collection Overview Chart
+            const collectionCtx = document.getElementById('collectionChart').getContext('2d');
+            charts.collection = new Chart(collectionCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Collected', 'Pending'],
+                    datasets: [{
+                        data: [totalCollected, properties.reduce((sum, p) => sum + p.rent, 0) - totalCollected],
+                        backgroundColor: ['#10b981', '#e5e7eb'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom'
+                        }
+                    }
+                }
+            });
+            
+            // Property Breakdown Chart
+            const propertyCtx = document.getElementById('propertyChart').getContext('2d');
+            charts.property = new Chart(propertyCtx, {
+                type: 'bar',
+                data: {
+                    labels: ['Commercial', 'Residential'],
+                    datasets: [{
+                        label: 'Collected',
+                        data: [commercialCollected, residentialCollected],
+                        backgroundColor: '#10b981'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true
+                        }
+                    }
+                }
+            });
+            
+            // Monthly Trend Chart
+            const monthlyData = {};
+            filteredPayments.forEach(payment => {
+                const month = payment.date.substring(0, 7);
+                monthlyData[month] = (monthlyData[month] || 0) + payment.amount;
+            });
+            
+            const trendCtx = document.getElementById('trendChart').getContext('2d');
+            charts.trend = new Chart(trendCtx, {
+                type: 'line',
+                data: {
+                    labels: Object.keys(monthlyData).sort(),
+                    datasets: [{
+                        label: 'Monthly Collection',
+                        data: Object.keys(monthlyData).sort().map(m => monthlyData[m]),
+                        borderColor: '#10b981',
+                        backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                        tension: 0.4,
+                        fill: true
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true
+                        }
+                    }
+                }
+            });
+            
+            // Status Chart
+            const statusCtx = document.getElementById('statusChart').getContext('2d');
+            charts.status = new Chart(statusCtx, {
+                type: 'pie',
+                data: {
+                    labels: ['Paid', 'Pending', 'Overdue'],
+                    datasets: [{
+                        data: [paidCount, pendingCount, overdueCount],
+                        backgroundColor: ['#10b981', '#fbbf24', '#ef4444'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom'
+                        }
+                    }
+                }
+            });
+            
+            // Stats summary
+            const statsHTML = `
+                <div class="stats-row" style="margin-top: 32px;">
+                    <div class="stat-card" style="background: #f9fafb; color: var(--text-dark);">
+                        <div class="stat-label" style="color: var(--text-gray);">Total Collected</div>
+                        <div class="stat-value" style="color: var(--primary-green);">₹${totalCollected}</div>
+                        <div class="stat-label" style="color: var(--text-gray);">${filteredPayments.length} payments</div>
+                    </div>
+                    <div class="stat-card" style="background: #f9fafb; color: var(--text-dark);">
+                        <div class="stat-label" style="color: var(--text-gray);">Your Total Share</div>
+                        <div class="stat-value" style="color: var(--primary-green);">₹${totalCollected * 0.5}</div>
+                        <div class="stat-label" style="color: var(--text-gray);">50% ownership</div>
+                    </div>
+                </div>
+            `;
+            
+            document.getElementById('reportStats').innerHTML = statsHTML;
+        }
+
+        // Helper
+        function getOrdinalSuffix(day) {
+            if (day > 3 && day < 21) return 'th';
+            switch (day % 10) {
+                case 1: return 'st';
+                case 2: return 'nd';
+                case 3: return 'rd';
+                default: return 'th';
+            }
+        }
+
+        // Render all
+        function renderAll() {
+            renderDashboardStats();
+            renderProperties();
+            renderPaymentHistory();
+            if (document.getElementById('reports').classList.contains('active')) {
+                renderReports();
+            }
+        }
+
+        // Close modal on outside click
+        window.onclick = function(event) {
+            if (event.target.classList.contains('modal')) {
+                event.target.classList.remove('active');
+            }
+        }
+
+        // Initialize app
+        window.addEventListener('load', loadData);
+    </script>
+</body>
+</html>
