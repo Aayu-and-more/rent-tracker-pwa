@@ -2,1563 +2,1355 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Rent Tracker</title>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#16a34a">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
-    
-    <!-- Firebase SDKs -->
     <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
-    
+
     <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
 
         :root {
-            --primary-green: #10b981;
-            --primary-teal: #0d9488;
-            --dark-green: #047857;
-            --light-green: #d1fae5;
-            --bg-white: #ffffff;
-            --text-dark: #1f2937;
-            --text-gray: #6b7280;
-            --text-light: #9ca3af;
-            --border-color: #e5e7eb;
-            --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
-            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+            --green-50:  #f0fdf4;
+            --green-100: #dcfce7;
+            --green-200: #bbf7d0;
+            --green-500: #22c55e;
+            --green-600: #16a34a;
+            --green-700: #15803d;
+            --amber-100: #fef3c7;
+            --amber-500: #f59e0b;
+            --amber-600: #d97706;
+            --red-100:   #fee2e2;
+            --red-500:   #ef4444;
+            --red-600:   #dc2626;
+            --blue-100:  #dbeafe;
+            --blue-600:  #2563eb;
+            --slate-50:  #f8fafc;
+            --slate-100: #f1f5f9;
+            --slate-200: #e2e8f0;
+            --slate-300: #cbd5e1;
+            --slate-400: #94a3b8;
+            --slate-500: #64748b;
+            --slate-600: #475569;
+            --slate-700: #334155;
+            --slate-800: #1e293b;
+            --slate-900: #0f172a;
+
+            --primary:      var(--green-600);
+            --primary-lt:   var(--green-500);
+            --primary-dk:   var(--green-700);
+            --bg:           #f0fdf4;
+            --card:         #ffffff;
+            --text:         var(--slate-900);
+            --text-2:       var(--slate-600);
+            --text-3:       var(--slate-400);
+            --border:       var(--slate-200);
+            --shadow-sm: 0 1px 2px rgba(0,0,0,.05);
+            --shadow:    0 1px 3px rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.06);
+            --shadow-md: 0 4px 8px rgba(0,0,0,.08), 0 2px 4px rgba(0,0,0,.05);
+            --shadow-lg: 0 10px 20px rgba(0,0,0,.08);
+            --radius:    12px;
+            --radius-sm: 8px;
+            --ease:      all 0.2s ease;
         }
 
         body {
-            font-family: 'Inter', sans-serif;
-            background: linear-gradient(135deg, #10b981 0%, #0d9488 100%);
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--bg);
             min-height: 100vh;
-            padding-bottom: 80px;
+            color: var(--text);
+            padding-bottom: 32px;
         }
 
-        .container {
-            max-width: 1200px;
-            margin: 0 auto;
-            padding: 20px;
-        }
-
-        /* Loading Overlay */
+        /* ── Loading ──────────────────────────────────────── */
         .loading-overlay {
-            position: fixed;
-            top: 0;
-            left: 0;
-            right: 0;
-            bottom: 0;
-            background: rgba(16, 185, 129, 0.9);
-            display: flex;
-            align-items: center;
-            justify-content: center;
+            position: fixed; inset: 0;
+            background: rgba(15,23,42,.55);
+            backdrop-filter: blur(4px);
+            display: flex; align-items: center; justify-content: center;
             z-index: 9999;
-            transition: opacity 0.3s ease;
+            opacity: 0; pointer-events: none;
+            transition: opacity .25s;
         }
-
-        .loading-overlay.hidden {
-            opacity: 0;
-            pointer-events: none;
-        }
-
-        .loading-spinner {
-            width: 60px;
-            height: 60px;
-            border: 4px solid rgba(255, 255, 255, 0.3);
-            border-top-color: white;
+        .loading-overlay.active { opacity: 1; pointer-events: all; }
+        .spinner {
+            width: 44px; height: 44px;
+            border: 3px solid rgba(255,255,255,.25);
+            border-top-color: #22c55e;
             border-radius: 50%;
-            animation: spin 1s linear infinite;
+            animation: spin .75s linear infinite;
         }
+        @keyframes spin { to { transform: rotate(360deg); } }
 
-        @keyframes spin {
-            to { transform: rotate(360deg); }
+        /* ── Toast ────────────────────────────────────────── */
+        .toast {
+            position: fixed; bottom: 24px; left: 50%;
+            transform: translateX(-50%) translateY(80px);
+            background: var(--slate-900); color: #fff;
+            padding: 12px 20px; border-radius: 10px;
+            font-size: .88rem; font-weight: 600;
+            z-index: 9999; white-space: nowrap;
+            display: flex; align-items: center; gap: 8px;
+            box-shadow: var(--shadow-lg);
+            transition: transform .3s cubic-bezier(.34,1.56,.64,1);
         }
+        .toast.show { transform: translateX(-50%) translateY(0); }
 
-        /* Header */
+        /* ── Header ───────────────────────────────────────── */
         .header {
-            color: white;
-            padding: 40px 20px 30px;
-            text-align: left;
+            background: linear-gradient(135deg, #16a34a 0%, #0d9488 100%);
+            position: sticky; top: 0; z-index: 100;
+            box-shadow: 0 2px 16px rgba(0,0,0,.15);
         }
+        .header-top {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 14px 18px 8px;
+        }
+        .logo { display: flex; align-items: center; gap: 10px; color: #fff; }
+        .logo-icon {
+            width: 36px; height: 36px;
+            background: rgba(255,255,255,.2);
+            border-radius: 10px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 17px;
+        }
+        .logo-name { font-size: 1.1rem; font-weight: 800; letter-spacing: -.3px; }
+        .logo-sub  { font-size: .68rem; opacity: .65; font-weight: 400; margin-top: 1px; }
+        .header-add {
+            background: #fff; color: var(--green-700);
+            border: none; border-radius: 8px;
+            padding: 8px 16px; font-size: .85rem; font-weight: 700;
+            cursor: pointer; transition: var(--ease); font-family: inherit;
+        }
+        .header-add:hover { background: var(--green-50); }
 
+        /* ── Period Nav ───────────────────────────────────── */
+        .period-nav {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 8px 18px 14px; gap: 10px;
+        }
+        .view-toggle {
+            display: flex; background: rgba(0,0,0,.18);
+            border-radius: 8px; padding: 3px; gap: 2px; flex-shrink: 0;
+        }
+        .vt-btn {
+            padding: 5px 12px; border: none; background: transparent;
+            color: rgba(255,255,255,.65); border-radius: 6px;
+            font-size: .78rem; font-weight: 700; cursor: pointer;
+            transition: var(--ease); font-family: inherit;
+        }
+        .vt-btn.active { background: rgba(255,255,255,.28); color: #fff; }
+
+        .month-selector {
+            display: flex; align-items: center; gap: 8px;
+            flex: 1; justify-content: center;
+        }
+        .month-nav-btn {
+            background: rgba(255,255,255,.2); border: none; color: #fff;
+            width: 30px; height: 30px; border-radius: 8px;
+            cursor: pointer; font-size: .95rem;
+            display: flex; align-items: center; justify-content: center;
+            transition: var(--ease);
+        }
+        .month-nav-btn:hover { background: rgba(255,255,255,.35); }
         .month-label {
-            font-size: 1rem;
-            font-weight: 500;
-            margin-bottom: 8px;
-            opacity: 0.9;
+            color: #fff; font-size: .95rem; font-weight: 800;
+            min-width: 148px; text-align: center; letter-spacing: -.2px;
         }
 
-        .app-title {
-            font-size: 2.5rem;
-            font-weight: 800;
-            margin-bottom: 30px;
+        .range-selector {
+            display: none; align-items: center; gap: 8px;
+            flex: 1; justify-content: center;
         }
+        .range-selector.visible { display: flex; }
+        .range-select {
+            background: rgba(255,255,255,.2);
+            border: 1px solid rgba(255,255,255,.3);
+            color: #fff; padding: 6px 10px; border-radius: 8px;
+            font-size: .82rem; font-weight: 600; cursor: pointer;
+            outline: none; font-family: inherit;
+            appearance: none; -webkit-appearance: none;
+        }
+        .range-select option { color: #000; background: #fff; }
+        .range-arrow { color: rgba(255,255,255,.6); font-size: .9rem; }
 
-        /* Stats Cards */
-        .stats-row {
+        /* ── Main ─────────────────────────────────────────── */
+        .main { max-width: 860px; margin: 0 auto; padding: 18px 14px; }
+
+        /* ── Stats ────────────────────────────────────────── */
+        .stats-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-            gap: 16px;
-            margin-bottom: 24px;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px; margin-bottom: 18px;
         }
+        @media (min-width: 600px) { .stats-grid { grid-template-columns: repeat(4, 1fr); } }
 
         .stat-card {
-            background: rgba(255, 255, 255, 0.2);
-            backdrop-filter: blur(10px);
-            border-radius: 20px;
-            padding: 24px;
-            color: white;
-            transition: all 0.3s ease;
+            background: var(--card); border-radius: var(--radius);
+            padding: 14px 14px 12px; border: 1px solid var(--border);
+            box-shadow: var(--shadow-sm); position: relative; overflow: hidden;
+        }
+        .stat-card::after {
+            content: ''; position: absolute;
+            top: 0; left: 0; right: 0; height: 3px;
+        }
+        .stat-card.s-exp::after   { background: var(--slate-400); }
+        .stat-card.s-col::after   { background: var(--green-500); }
+        .stat-card.s-pend::after  { background: var(--amber-500); }
+        .stat-card.s-rate::after  { background: var(--blue-600); }
+
+        .stat-emoji { font-size: 1rem; margin-bottom: 6px; }
+        .stat-lbl {
+            font-size: .7rem; font-weight: 700; color: var(--text-3);
+            text-transform: uppercase; letter-spacing: .06em; margin-bottom: 4px;
+        }
+        .stat-val {
+            font-size: 1.35rem; font-weight: 900; color: var(--text);
+            letter-spacing: -.5px; line-height: 1;
+        }
+        .stat-sub { font-size: .72rem; color: var(--text-3); margin-top: 4px; }
+
+        /* ── Tab Bar ──────────────────────────────────────── */
+        .tab-bar {
+            display: flex; background: var(--card);
+            border-radius: var(--radius); padding: 4px; gap: 4px;
+            margin-bottom: 18px; box-shadow: var(--shadow-sm);
+            border: 1px solid var(--border);
+        }
+        .tab-btn {
+            flex: 1; padding: 9px 6px; border: none;
+            background: transparent; border-radius: var(--radius-sm);
+            font-size: .83rem; font-weight: 700; color: var(--text-2);
+            cursor: pointer; transition: var(--ease); font-family: inherit;
+        }
+        .tab-btn.active { background: var(--primary); color: #fff; }
+
+        /* ── Panels ───────────────────────────────────────── */
+        .panel { display: none; }
+        .panel.active { display: block; }
+
+        .section-hd {
+            display: flex; align-items: center; justify-content: space-between;
+            margin-bottom: 14px;
+        }
+        .section-title { font-size: .95rem; font-weight: 800; }
+        .badge-count {
+            background: var(--green-100); color: var(--green-700);
+            padding: 3px 10px; border-radius: 20px;
+            font-size: .75rem; font-weight: 800;
         }
 
-        .stat-card:hover {
-            transform: translateY(-4px);
-            background: rgba(255, 255, 255, 0.25);
-        }
+        /* ── Property Cards ───────────────────────────────── */
+        .prop-list { display: flex; flex-direction: column; gap: 10px; }
 
-        .stat-icon {
-            font-size: 1.5rem;
-            margin-bottom: 12px;
+        .prop-card {
+            background: var(--card); border-radius: var(--radius);
+            border: 1px solid var(--border); box-shadow: var(--shadow-sm);
+            overflow: hidden; transition: var(--ease);
         }
+        .prop-card:hover { box-shadow: var(--shadow-md); transform: translateY(-1px); }
 
-        .stat-label {
-            font-size: 0.9rem;
-            font-weight: 500;
-            margin-bottom: 8px;
-            opacity: 0.9;
+        .prop-top {
+            display: flex; align-items: flex-start; gap: 12px;
+            padding: 14px 14px 10px;
         }
-
-        .stat-value {
-            font-size: 2rem;
-            font-weight: 700;
+        .prop-avatar {
+            width: 42px; height: 42px; border-radius: 10px;
+            background: var(--green-100); color: var(--green-700);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 1rem; font-weight: 800; flex-shrink: 0;
+            letter-spacing: -1px;
         }
-
-        /* Main Content Card */
-        .content-card {
-            background: white;
-            border-radius: 30px 30px 0 0;
-            padding: 32px 20px 20px;
-            min-height: 60vh;
-            box-shadow: var(--shadow-lg);
+        .prop-avatar.com { background: var(--blue-100); color: var(--blue-600); }
+        .prop-info { flex: 1; min-width: 0; }
+        .prop-name {
+            font-size: .97rem; font-weight: 800; white-space: nowrap;
+            overflow: hidden; text-overflow: ellipsis; margin-bottom: 3px;
         }
-
-        /* Owner Split Section */
-        .owner-split {
-            background: #f9fafb;
-            border-radius: 16px;
-            padding: 24px;
-            margin-bottom: 32px;
+        .prop-meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+        .prop-unit { font-size: .78rem; color: var(--text-2); }
+        .type-badge {
+            display: inline-block; padding: 1px 7px; border-radius: 4px;
+            font-size: .68rem; font-weight: 800; text-transform: uppercase; letter-spacing: .04em;
         }
+        .type-badge.residential { background: var(--green-100); color: var(--green-700); }
+        .type-badge.commercial  { background: var(--blue-100);  color: var(--blue-600); }
 
-        .owner-split-header {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            margin-bottom: 20px;
-            color: var(--text-dark);
+        .prop-rent-block { text-align: right; flex-shrink: 0; }
+        .prop-rent { font-size: 1.05rem; font-weight: 900; letter-spacing: -.3px; }
+        .prop-share { font-size: .72rem; color: var(--text-3); margin-top: 2px; }
+
+        /* Month pills row (range mode) */
+        .period-row {
+            padding: 8px 14px 10px; border-top: 1px solid var(--border);
+            display: flex; gap: 6px; flex-wrap: wrap; align-items: center;
         }
-
-        .owner-split-header svg {
-            width: 24px;
-            height: 24px;
-            color: var(--primary-green);
+        .period-lbl {
+            font-size: .68rem; font-weight: 700; color: var(--text-3);
+            text-transform: uppercase; letter-spacing: .05em; margin-right: 2px;
         }
-
-        .owner-split-header h3 {
-            font-size: 1.1rem;
-            font-weight: 600;
+        .mpill {
+            display: inline-flex; align-items: center; gap: 3px;
+            padding: 4px 10px; border-radius: 6px;
+            font-size: .77rem; font-weight: 700;
+            cursor: pointer; transition: var(--ease);
+            border: 1.5px solid transparent;
         }
+        .mpill.paid    { background: var(--green-100); color: var(--green-700); border-color: var(--green-200); }
+        .mpill.pending { background: var(--amber-100); color: var(--amber-600); border-color: #fcd34d; }
+        .mpill.overdue { background: var(--red-100);   color: var(--red-600);   border-color: #fca5a5; }
+        .mpill:hover   { transform: translateY(-1px); box-shadow: var(--shadow-sm); }
 
-        .owners-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-            gap: 16px;
+        .prop-bottom {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 10px 14px 12px; border-top: 1px solid var(--border);
+            gap: 8px; flex-wrap: wrap;
         }
+        .detail-chips { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+        .d-chip { font-size: .77rem; color: var(--text-2); display: flex; align-items: center; gap: 3px; }
+        .prop-actions { display: flex; gap: 6px; align-items: center; }
 
-        .owner-box {
-            background: white;
-            border-radius: 12px;
-            padding: 20px;
-            text-align: center;
+        /* Status badges */
+        .sbadge {
+            display: inline-flex; align-items: center; gap: 5px;
+            padding: 4px 11px; border-radius: 20px;
+            font-size: .78rem; font-weight: 700;
         }
+        .sbadge.paid    { background: var(--green-100); color: var(--green-700); }
+        .sbadge.pending { background: var(--amber-100); color: var(--amber-600); }
+        .sbadge.overdue { background: var(--red-100);   color: var(--red-600); }
 
-        .owner-name {
-            color: var(--text-gray);
-            font-size: 0.9rem;
-            margin-bottom: 8px;
-        }
-
-        .owner-amount {
-            font-size: 1.5rem;
-            font-weight: 700;
-            color: var(--text-dark);
-            margin-bottom: 4px;
-        }
-
-        .owner-expected {
-            font-size: 0.85rem;
-            color: var(--text-light);
-        }
-
-        /* Navigation Tabs */
-        .nav-tabs {
-            display: flex;
-            gap: 8px;
-            margin-bottom: 24px;
-            background: #f3f4f6;
-            padding: 6px;
-            border-radius: 12px;
-            overflow-x: auto;
-        }
-
-        .nav-tab {
-            flex: 1;
-            min-width: 120px;
-            padding: 12px 20px;
-            background: transparent;
-            border: none;
-            color: var(--text-gray);
-            font-size: 0.95rem;
-            font-weight: 600;
-            border-radius: 8px;
-            cursor: pointer;
-            transition: all 0.3s ease;
-            white-space: nowrap;
-        }
-
-        .nav-tab:hover {
-            color: var(--text-dark);
-            background: rgba(16, 185, 129, 0.1);
-        }
-
-        .nav-tab.active {
-            background: var(--primary-green);
-            color: white;
-        }
-
-        /* Content Sections */
-        .content-section {
-            display: none;
-            animation: fadeIn 0.4s ease;
-        }
-
-        .content-section.active {
-            display: block;
-        }
-
-        @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(10px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
-
-        /* Section Header */
-        .section-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 20px;
-            flex-wrap: wrap;
-            gap: 12px;
-        }
-
-        .section-title {
-            font-size: 1.3rem;
-            font-weight: 700;
-            color: var(--text-dark);
-        }
-
-        /* Buttons */
+        /* ── Buttons ──────────────────────────────────────── */
         .btn {
-            padding: 12px 24px;
-            border: none;
-            border-radius: 12px;
-            font-size: 0.95rem;
-            font-weight: 600;
-            cursor: pointer;
-            transition: all 0.3s ease;
+            display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+            padding: 8px 16px; border-radius: var(--radius-sm);
+            border: none; font-size: .85rem; font-weight: 700;
+            cursor: pointer; transition: var(--ease); font-family: inherit;
+        }
+        .btn-sm { padding: 6px 12px; font-size: .8rem; }
+        .btn-primary { background: var(--primary); color: #fff; }
+        .btn-primary:hover { background: var(--primary-dk); }
+        .btn-outline {
+            background: transparent; border: 1.5px solid var(--border);
+            color: var(--text-2);
+        }
+        .btn-outline:hover { border-color: var(--primary); color: var(--primary); }
+        .btn-ghost {
+            background: none; border: none; padding: 6px;
+            border-radius: var(--radius-sm); color: var(--text-3);
+            cursor: pointer; font-size: .95rem; transition: var(--ease);
+        }
+        .btn-ghost:hover { background: var(--red-100); color: var(--red-500); }
+
+        /* ── History ──────────────────────────────────────── */
+        .filter-bar {
+            display: flex; gap: 6px; overflow-x: auto;
+            padding-bottom: 4px; margin-bottom: 14px; scrollbar-width: none;
+        }
+        .filter-bar::-webkit-scrollbar { display: none; }
+        .fchip {
+            flex-shrink: 0; padding: 5px 14px; border-radius: 20px;
+            border: 1.5px solid var(--border); background: var(--card);
+            font-size: .78rem; font-weight: 700; color: var(--text-2);
+            cursor: pointer; transition: var(--ease); white-space: nowrap;
             font-family: inherit;
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
+        }
+        .fchip.active { border-color: var(--primary); background: var(--green-50); color: var(--primary); }
+
+        .hist-list { display: flex; flex-direction: column; gap: 10px; }
+        .hist-card {
+            background: var(--card); border-radius: var(--radius);
+            border: 1px solid var(--border); overflow: hidden; box-shadow: var(--shadow-sm);
+        }
+        .hist-header {
+            background: var(--slate-50); padding: 9px 14px;
+            display: flex; align-items: center; justify-content: space-between;
+            border-bottom: 1px solid var(--border);
+        }
+        .hist-date { font-size: .78rem; font-weight: 700; color: var(--text-2); }
+        .method-tag {
+            padding: 2px 8px; border-radius: 4px;
+            font-size: .7rem; font-weight: 800; text-transform: uppercase;
+            letter-spacing: .04em; background: var(--slate-100); color: var(--slate-600);
+        }
+        .hist-body { padding: 12px 14px; }
+        .hist-prop { font-size: .92rem; font-weight: 800; margin-bottom: 6px; }
+        .hist-months { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 8px; }
+        .hist-month-tag {
+            padding: 2px 8px; background: var(--green-100); color: var(--green-700);
+            border-radius: 4px; font-size: .73rem; font-weight: 700;
+        }
+        .hist-amount { font-size: 1.05rem; font-weight: 900; color: var(--green-700); }
+        .hist-notes { font-size: .78rem; color: var(--text-3); margin-top: 4px; font-style: italic; }
+
+        /* ── Reports ──────────────────────────────────────── */
+        .reports-grid { display: flex; flex-direction: column; gap: 14px; }
+        .report-card {
+            background: var(--card); border-radius: var(--radius);
+            border: 1px solid var(--border); padding: 18px; box-shadow: var(--shadow-sm);
+        }
+        .report-title {
+            font-size: .78rem; font-weight: 800; color: var(--text-2);
+            text-transform: uppercase; letter-spacing: .06em; margin-bottom: 16px;
         }
 
-        .btn-primary {
-            background: var(--primary-green);
-            color: white;
-            box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
-        }
-
-        .btn-primary:hover {
-            background: var(--dark-green);
-            transform: translateY(-2px);
-            box-shadow: 0 6px 20px rgba(16, 185, 129, 0.4);
-        }
-
-        .btn-secondary {
-            background: #f3f4f6;
-            color: var(--text-dark);
-        }
-
-        .btn-secondary:hover {
-            background: #e5e7eb;
-        }
-
-        .btn-small {
-            padding: 8px 16px;
-            font-size: 0.875rem;
-        }
-
-        /* Date Filter */
-        .date-filter {
-            display: flex;
-            gap: 12px;
-            align-items: center;
-            flex-wrap: wrap;
-            background: #f9fafb;
-            padding: 16px;
-            border-radius: 12px;
-            margin-bottom: 24px;
-        }
-
-        .date-filter label {
-            font-size: 0.9rem;
-            font-weight: 600;
-            color: var(--text-dark);
-        }
-
-        .date-filter input[type="date"] {
-            padding: 10px 14px;
-            border: 2px solid var(--border-color);
-            border-radius: 8px;
-            font-family: inherit;
-            font-size: 0.9rem;
-            color: var(--text-dark);
-            transition: all 0.3s ease;
-        }
-
-        .date-filter input[type="date"]:focus {
-            outline: none;
-            border-color: var(--primary-green);
-        }
-
-        /* Properties/Tenants List */
-        .properties-section {
-            margin-bottom: 32px;
-        }
-
-        .properties-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 20px;
-        }
-
-        .properties-title {
-            font-size: 1.2rem;
-            font-weight: 700;
-            color: var(--text-dark);
-        }
-
-        .tenant-card {
-            background: #f9fafb;
-            border-radius: 16px;
-            padding: 20px;
-            margin-bottom: 12px;
-            transition: all 0.3s ease;
-            border: 2px solid transparent;
-        }
-
-        .tenant-card:hover {
-            border-color: var(--primary-green);
-            box-shadow: var(--shadow);
-        }
-
-        .tenant-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: flex-start;
-            margin-bottom: 12px;
-        }
-
-        .tenant-info h4 {
-            font-size: 1.1rem;
-            font-weight: 600;
-            color: var(--text-dark);
-            margin-bottom: 4px;
-        }
-
-        .tenant-info p {
-            color: var(--text-gray);
-            font-size: 0.9rem;
-        }
-
-        .tenant-amount {
-            text-align: right;
-        }
-
-        .tenant-rent {
-            font-size: 1.3rem;
-            font-weight: 700;
-            color: var(--primary-green);
-        }
-
-        .tenant-share {
-            font-size: 0.85rem;
-            color: var(--text-light);
-        }
-
-        .tenant-meta {
-            display: flex;
-            gap: 20px;
-            flex-wrap: wrap;
-            margin-top: 12px;
-            padding-top: 12px;
-            border-top: 1px solid var(--border-color);
-        }
-
-        .tenant-meta-item {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            font-size: 0.85rem;
-            color: var(--text-gray);
-        }
-
-        .property-badge {
-            display: inline-block;
-            padding: 4px 12px;
-            border-radius: 6px;
-            font-size: 0.75rem;
-            font-weight: 600;
-            text-transform: uppercase;
-        }
-
-        .property-badge.commercial {
-            background: #fef3c7;
-            color: #92400e;
-        }
-
-        .property-badge.residential {
-            background: #dbeafe;
-            color: #1e40af;
-        }
-
-        .status-badge {
-            display: inline-flex;
-            align-items: center;
-            gap: 4px;
-            padding: 6px 12px;
-            border-radius: 8px;
-            font-size: 0.85rem;
-            font-weight: 600;
-        }
-
-        .status-badge.paid {
-            background: #d1fae5;
-            color: #065f46;
-        }
-
-        .status-badge.pending {
-            background: #fef3c7;
-            color: #92400e;
-        }
-
-        .status-badge.overdue {
-            background: #fee2e2;
-            color: #991b1b;
-        }
-
-        /* Charts */
-        .charts-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-            gap: 24px;
-            margin-bottom: 32px;
-        }
-
-        .chart-card {
-            background: #f9fafb;
-            border-radius: 16px;
-            padding: 24px;
-        }
-
-        .chart-title {
-            font-size: 1.1rem;
-            font-weight: 700;
-            color: var(--text-dark);
-            margin-bottom: 20px;
-        }
-
-        .chart-container {
-            position: relative;
-            height: 250px;
-        }
-
-        /* Payment Table */
-        .payment-table {
-            width: 100%;
-            border-collapse: separate;
-            border-spacing: 0 8px;
-        }
-
-        .payment-table thead th {
-            text-align: left;
-            padding: 12px 16px;
-            color: var(--text-gray);
-            font-weight: 600;
-            font-size: 0.85rem;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-        }
-
-        .payment-table tbody tr {
-            background: #f9fafb;
-            transition: all 0.3s ease;
-        }
-
-        .payment-table tbody tr:hover {
-            background: #f3f4f6;
-            transform: translateX(4px);
-        }
-
-        .payment-table tbody td {
-            padding: 16px;
-            border-top: 1px solid var(--border-color);
-            border-bottom: 1px solid var(--border-color);
-        }
-
-        .payment-table tbody td:first-child {
-            border-left: 1px solid var(--border-color);
-            border-top-left-radius: 12px;
-            border-bottom-left-radius: 12px;
-        }
-
-        .payment-table tbody td:last-child {
-            border-right: 1px solid var(--border-color);
-            border-top-right-radius: 12px;
-            border-bottom-right-radius: 12px;
-        }
-
-        /* Modal */
-        .modal {
-            display: none;
-            position: fixed;
-            top: 0;
-            left: 0;
-            right: 0;
-            bottom: 0;
-            background: rgba(0, 0, 0, 0.5);
+        /* ── Modals ───────────────────────────────────────── */
+        .modal-overlay {
+            position: fixed; inset: 0;
+            background: rgba(0,0,0,.48);
             backdrop-filter: blur(4px);
+            display: flex; align-items: flex-end; justify-content: center;
             z-index: 1000;
-            align-items: center;
-            justify-content: center;
-            padding: 20px;
+            opacity: 0; pointer-events: none;
+            transition: opacity .25s;
         }
+        @media (min-width: 600px) { .modal-overlay { align-items: center; } }
+        .modal-overlay.active { opacity: 1; pointer-events: all; }
 
-        .modal.active {
-            display: flex;
-        }
-
-        .modal-content {
-            background: white;
-            border-radius: 24px;
-            padding: 32px;
-            max-width: 500px;
-            width: 100%;
-            max-height: 90vh;
+        .modal-sheet {
+            background: var(--card);
+            border-radius: 20px 20px 0 0;
+            width: 100%; max-width: 480px; max-height: 92vh;
             overflow-y: auto;
-            box-shadow: var(--shadow-lg);
+            transform: translateY(100%);
+            transition: transform .32s cubic-bezier(.34,1.2,.64,1);
         }
-
-        .modal-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 24px;
+        @media (min-width: 600px) {
+            .modal-sheet { border-radius: 20px; transform: scale(.92) translateY(8px); }
         }
-
-        .modal-title {
-            font-size: 1.5rem;
-            font-weight: 700;
-            color: var(--text-dark);
+        .modal-overlay.active .modal-sheet { transform: translateY(0); }
+        @media (min-width: 600px) {
+            .modal-overlay.active .modal-sheet { transform: scale(1) translateY(0); }
         }
-
-        .close-btn {
-            background: #f3f4f6;
-            border: none;
-            color: var(--text-gray);
-            font-size: 1.5rem;
-            cursor: pointer;
-            width: 36px;
-            height: 36px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            border-radius: 50%;
-            transition: all 0.3s ease;
+        .modal-handle {
+            width: 38px; height: 4px; background: var(--slate-200);
+            border-radius: 2px; margin: 10px auto 0;
         }
+        @media (min-width: 600px) { .modal-handle { display: none; } }
 
-        .close-btn:hover {
-            background: #e5e7eb;
-            color: var(--text-dark);
+        .modal-hd {
+            padding: 18px 18px 14px; border-bottom: 1px solid var(--border);
+            display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
         }
-
-        /* Form */
-        .form-group {
-            margin-bottom: 20px;
+.modal-title { font-size: 1.05rem; font-weight: 900; margin-bottom: 2px; }
+        .modal-sub   { font-size: .82rem; color: var(--text-3); }
+        .modal-close {
+            background: var(--slate-100); border: none;
+            width: 30px; height: 30px; border-radius: 7px;
+            cursor: pointer; font-size: 1rem;
+            display: flex; align-items: center; justify-content: center;
+            color: var(--text-2); transition: var(--ease); flex-shrink: 0;
         }
+        .modal-close:hover { background: var(--slate-200); }
 
+        .modal-body { padding: 18px; }
+
+        /* Month selector grid (in payment modal) */
+        .ms-label {
+            display: flex; align-items: center; justify-content: space-between;
+            font-size: .78rem; font-weight: 800; color: var(--text-2);
+            text-transform: uppercase; letter-spacing: .06em; margin-bottom: 10px;
+        }
+        .ms-hint { font-size: .73rem; color: var(--text-3); font-weight: 500;
+            text-transform: none; letter-spacing: 0; }
+        .months-grid {
+            display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+            margin-bottom: 18px;
+        }
+        .mcb-label {
+            position: relative; display: flex; flex-direction: column;
+            align-items: center; gap: 3px; padding: 10px 6px;
+            border: 2px solid var(--border); border-radius: 10px;
+            cursor: pointer; transition: var(--ease); text-align: center;
+            user-select: none;
+        }
+        .mcb-label input { position: absolute; opacity: 0; pointer-events: none; }
+        .mcb-label:hover { border-color: var(--primary); background: var(--green-50); }
+        .mcb-label.chk   { border-color: var(--primary); background: var(--green-50); }
+        .mcb-tick {
+            position: absolute; top: 5px; right: 5px;
+            width: 17px; height: 17px; border-radius: 50%;
+            background: var(--primary); color: #fff;
+            font-size: .62rem; font-weight: 900;
+            display: none; align-items: center; justify-content: center;
+        }
+        .mcb-label.chk .mcb-tick { display: flex; }
+        .mcb-mname { font-size: .88rem; font-weight: 800; }
+        .mcb-year  { font-size: .68rem; color: var(--text-3); font-weight: 600; }
+        .mcb-dot {
+            width: 6px; height: 6px; border-radius: 50%;
+            background: var(--slate-200);
+        }
+        .mcb-dot.paid    { background: var(--green-500); }
+        .mcb-dot.overdue { background: var(--red-500); }
+
+        /* Amount calculator */
+        .amt-calc {
+            background: var(--slate-50); border: 1px solid var(--border);
+            border-radius: 10px; padding: 12px 14px; margin-bottom: 18px;
+        }
+        .amt-formula { font-size: .78rem; color: var(--text-3); margin-bottom: 6px; }
+        .amt-total   { font-size: 1.35rem; font-weight: 900; letter-spacing: -.5px; }
+        .amt-input-row { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+        .amt-input-label { font-size: .7rem; font-weight: 800; color: var(--text-3);
+            text-transform: uppercase; letter-spacing: .06em; white-space: nowrap; }
+
+        /* Forms */
+        .form-grid { display: flex; flex-direction: column; gap: 14px; }
+        .form-row  { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .form-group { display: flex; flex-direction: column; gap: 5px; }
         .form-label {
-            display: block;
-            margin-bottom: 8px;
-            color: var(--text-dark);
-            font-weight: 600;
-            font-size: 0.9rem;
+            font-size: .73rem; font-weight: 800; color: var(--text-2);
+            text-transform: uppercase; letter-spacing: .05em;
         }
-
         .form-input, .form-select {
-            width: 100%;
-            padding: 12px 16px;
-            background: #f9fafb;
-            border: 2px solid var(--border-color);
-            border-radius: 10px;
-            color: var(--text-dark);
-            font-size: 1rem;
-            font-family: inherit;
-            transition: all 0.3s ease;
+            padding: 10px 11px; border: 1.5px solid var(--border); border-radius: 8px;
+            font-size: .88rem; font-family: inherit; color: var(--text);
+            background: var(--card); transition: var(--ease); outline: none;
+            appearance: none; -webkit-appearance: none;
         }
-
         .form-input:focus, .form-select:focus {
-            outline: none;
-            border-color: var(--primary-green);
-            background: white;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(22,163,74,.12);
         }
+        .form-input::placeholder { color: var(--text-3); }
 
-        .form-row {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-            gap: 16px;
+        .modal-footer {
+            padding: 14px 18px 20px; border-top: 1px solid var(--border);
+            display: flex; gap: 8px;
         }
+        .modal-footer .btn { flex: 1; padding: 12px; font-size: .9rem; }
 
-        /* Success Message */
-        .success-message {
-            background: #d1fae5;
-            border: 2px solid var(--primary-green);
-            color: #065f46;
-            padding: 14px;
-            border-radius: 10px;
-            margin-bottom: 20px;
-            display: none;
-            font-weight: 500;
-        }
-
-        .success-message.show {
-            display: block;
-        }
-
-        /* Empty State */
+        /* ── Empty State ──────────────────────────────────── */
         .empty-state {
-            text-align: center;
-            padding: 60px 20px;
+            text-align: center; padding: 48px 20px; color: var(--text-3);
         }
-
-        .empty-icon {
-            width: 80px;
-            height: 80px;
-            background: #f3f4f6;
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            margin: 0 auto 20px;
-            font-size: 2rem;
-        }
-
-        .empty-state h3 {
-            font-size: 1.2rem;
-            color: var(--text-dark);
-            margin-bottom: 8px;
-        }
-
-        .empty-state p {
-            color: var(--text-gray);
-        }
-
-        /* Responsive */
-        @media (max-width: 768px) {
-            .app-title {
-                font-size: 2rem;
-            }
-
-            .stat-value {
-                font-size: 1.5rem;
-            }
-
-            .content-card {
-                border-radius: 24px 24px 0 0;
-                padding: 24px 16px 16px;
-            }
-
-            .nav-tabs {
-                overflow-x: auto;
-                -webkit-overflow-scrolling: touch;
-            }
-
-            .payment-table {
-                display: block;
-                overflow-x: auto;
-            }
-
-            .charts-grid {
-                grid-template-columns: 1fr;
-            }
-        }
+        .empty-icon { font-size: 2.6rem; margin-bottom: 10px; }
+        .empty-state h3 { font-size: 1rem; font-weight: 800; color: var(--text-2); margin-bottom: 6px; }
+        .empty-state p  { font-size: .85rem; }
     </style>
 </head>
+
 <body>
-    <!-- Loading Overlay -->
-    <div class="loading-overlay" id="loadingOverlay">
-        <div class="loading-spinner"></div>
+
+<!-- Loading -->
+<div id="loadingOverlay" class="loading-overlay">
+    <div class="spinner"></div>
+</div>
+
+<!-- Toast -->
+<div id="toast" class="toast">
+    <span id="toastMsg">Done</span>
+</div>
+
+<!-- ── Header ─────────────────────────────────────────── -->
+<header class="header">
+    <div class="header-top">
+        <div class="logo">
+            <div class="logo-icon">🏠</div>
+            <div>
+                <div class="logo-name">Rent Tracker</div>
+                <div class="logo-sub">Property Manager</div>
+            </div>
+        </div>
+        <button class="header-add" onclick="openModal('addPropertyModal')">+ Add Property</button>
     </div>
 
-    <div class="container">
-        <header class="header">
-            <div class="month-label" id="headerMonth"></div>
-            <h1 class="app-title">Rent Tracker</h1>
-            
-            <div class="stats-row">
-                <div class="stat-card">
-                    <div class="stat-icon">📈</div>
-                    <div class="stat-label">Expected</div>
-                    <div class="stat-value" id="expectedAmount">₹0</div>
-                </div>
-                <div class="stat-card">
-                    <div class="stat-icon">🏠</div>
-                    <div class="stat-label">Received</div>
-                    <div class="stat-value" id="receivedAmount">₹0</div>
-                </div>
+    <div class="period-nav">
+        <!-- View toggle -->
+        <div class="view-toggle">
+            <button class="vt-btn active" id="btnMonth" onclick="setViewMode('month')">Month</button>
+            <button class="vt-btn"        id="btnRange" onclick="setViewMode('range')">Range</button>
+        </div>
+
+        <!-- Month selector -->
+        <div class="month-selector" id="monthSel">
+            <button class="month-nav-btn" onclick="navMonth(-1)">&#8592;</button>
+            <div class="month-label" id="monthLabel">March 2026</div>
+            <button class="month-nav-btn" onclick="navMonth(1)">&#8594;</button>
+        </div>
+
+        <!-- Range selector -->
+        <div class="range-selector" id="rangeSel">
+            <select class="range-select" id="rangeStart" onchange="onRangeChange()"></select>
+            <span class="range-arrow">&#8594;</span>
+            <select class="range-select" id="rangeEnd" onchange="onRangeChange()"></select>
+        </div>
+    </div>
+</header>
+
+<!-- ── Main ───────────────────────────────────────────── -->
+<main class="main">
+
+    <!-- Stats -->
+    <div class="stats-grid">
+        <div class="stat-card s-exp">
+            <div class="stat-emoji">📋</div>
+            <div class="stat-lbl">Expected</div>
+            <div class="stat-val" id="sExp">₹0</div>
+            <div class="stat-sub" id="sExpSub">0 properties</div>
+        </div>
+        <div class="stat-card s-col">
+            <div class="stat-emoji">✅</div>
+            <div class="stat-lbl">Collected</div>
+            <div class="stat-val" id="sCol">₹0</div>
+            <div class="stat-sub" id="sColSub">0 paid</div>
+        </div>
+        <div class="stat-card s-pend">
+            <div class="stat-emoji">⏳</div>
+            <div class="stat-lbl">Pending</div>
+            <div class="stat-val" id="sPend">₹0</div>
+            <div class="stat-sub" id="sPendSub">0 remaining</div>
+        </div>
+        <div class="stat-card s-rate">
+            <div class="stat-emoji">📈</div>
+            <div class="stat-lbl">Collection Rate</div>
+            <div class="stat-val" id="sRate">0%</div>
+            <div class="stat-sub" id="sRateSub">This month</div>
+        </div>
+    </div>
+
+    <!-- Tabs -->
+    <div class="tab-bar">
+        <button class="tab-btn active" id="tab-properties" onclick="switchTab('properties')">🏠 Properties</button>
+        <button class="tab-btn" id="tab-history"    onclick="switchTab('history')">📋 History</button>
+        <button class="tab-btn" id="tab-reports"    onclick="switchTab('reports')">📊 Reports</button>
+    </div>
+
+    <!-- Properties Panel -->
+    <div class="panel active" id="panel-properties">
+        <div class="section-hd">
+            <div class="section-title">Properties</div>
+            <div class="badge-count" id="propCount">0</div>
+        </div>
+        <div class="prop-list" id="propList"></div>
+    </div>
+
+    <!-- History Panel -->
+    <div class="panel" id="panel-history">
+        <div class="section-hd">
+            <div class="section-title">Payment History</div>
+        </div>
+        <div class="filter-bar" id="filterBar">
+            <button class="fchip active" onclick="filterHist('all',this)">All</button>
+        </div>
+        <div class="hist-list" id="histList"></div>
+    </div>
+
+    <!-- Reports Panel -->
+    <div class="panel" id="panel-reports">
+        <div class="reports-grid">
+            <div class="report-card">
+                <div class="report-title">Monthly Collection — Last 6 Months</div>
+                <canvas id="chartMonthly"></canvas>
             </div>
-        </header>
-
-        <div class="content-card">
-            <!-- Owner Split Section -->
-            <div class="owner-split">
-                <div class="owner-split-header">
-                    <svg fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"/>
-                    </svg>
-                    <h3>Owner Split (50-50)</h3>
-                </div>
-                <div class="owners-grid">
-                    <div class="owner-box">
-                        <div class="owner-name">Owner 1</div>
-                        <div class="owner-amount" id="owner1Amount">₹0</div>
-                        <div class="owner-expected">Expected: <span id="owner1Expected">₹0</span></div>
-                    </div>
-                    <div class="owner-box">
-                        <div class="owner-name">Owner 2</div>
-                        <div class="owner-amount" id="owner2Amount">₹0</div>
-                        <div class="owner-expected">Expected: <span id="owner2Expected">₹0</span></div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Navigation -->
-            <nav class="nav-tabs">
-                <button class="nav-tab active" onclick="switchTab('properties')">Properties</button>
-                <button class="nav-tab" onclick="switchTab('payments')">Payment History</button>
-                <button class="nav-tab" onclick="switchTab('reports')">Reports</button>
-            </nav>
-
-            <!-- Properties Section -->
-            <div id="properties" class="content-section active">
-                <div class="section-header">
-                    <h2 class="section-title">Properties (<span id="propertyCount">0</span>)</h2>
-                    <button class="btn btn-primary btn-small" onclick="openAddPropertyModal()">+ Add</button>
-                </div>
-                <div id="propertiesList"></div>
-            </div>
-
-            <!-- Payment History Section -->
-            <div id="payments" class="content-section">
-                <div class="section-header">
-                    <h2 class="section-title">Payment History</h2>
-                </div>
-                
-                <div class="date-filter">
-                    <label>From:</label>
-                    <input type="date" id="filterStartDate">
-                    <label>To:</label>
-                    <input type="date" id="filterEndDate">
-                    <button class="btn btn-secondary btn-small" onclick="applyDateFilter()">Apply Filter</button>
-                    <button class="btn btn-secondary btn-small" onclick="clearDateFilter()">Clear</button>
-                </div>
-
-                <div id="paymentsList"></div>
-            </div>
-
-            <!-- Reports Section -->
-            <div id="reports" class="content-section">
-                <div class="section-header">
-                    <h2 class="section-title">Financial Reports</h2>
-                </div>
-
-                <div class="date-filter">
-                    <label>From:</label>
-                    <input type="date" id="reportStartDate">
-                    <label>To:</label>
-                    <input type="date" id="reportEndDate">
-                    <button class="btn btn-secondary btn-small" onclick="updateReports()">Update Reports</button>
-                    <button class="btn btn-secondary btn-small" onclick="clearReportFilter()">Show All Time</button>
-                </div>
-
-                <div class="charts-grid">
-                    <div class="chart-card">
-                        <h3 class="chart-title">Collection Overview</h3>
-                        <div class="chart-container">
-                            <canvas id="collectionChart"></canvas>
-                        </div>
-                    </div>
-                    <div class="chart-card">
-                        <h3 class="chart-title">Property Breakdown</h3>
-                        <div class="chart-container">
-                            <canvas id="propertyChart"></canvas>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="charts-grid">
-                    <div class="chart-card">
-                        <h3 class="chart-title">Monthly Trend</h3>
-                        <div class="chart-container">
-                            <canvas id="trendChart"></canvas>
-                        </div>
-                    </div>
-                    <div class="chart-card">
-                        <h3 class="chart-title">Payment Status</h3>
-                        <div class="chart-container">
-                            <canvas id="statusChart"></canvas>
-                        </div>
-                    </div>
-                </div>
-
-                <div id="reportStats"></div>
+            <div class="report-card">
+                <div class="report-title">Property Breakdown — Last 3 Months</div>
+                <canvas id="chartProperty"></canvas>
             </div>
         </div>
     </div>
 
-    <!-- Add Property Modal -->
-    <div id="addPropertyModal" class="modal">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h2 class="modal-title">Add Property/Tenant</h2>
-                <button class="close-btn" onclick="closeModal('addPropertyModal')">&times;</button>
+</main>
+
+<!-- ── Mark Payment Modal ─────────────────────────────── -->
+<div id="markPaymentModal" class="modal-overlay">
+    <div class="modal-sheet">
+        <div class="modal-handle"></div>
+        <div class="modal-hd">
+            <div class="modal-title-wrap">
+                <div class="modal-title">Mark Payment</div>
+                <div class="modal-sub" id="pmSub">Select months covered</div>
             </div>
-            <div class="success-message" id="propertySuccess">Property added successfully!</div>
-            <form onsubmit="addProperty(event)">
-                <div class="form-group">
-                    <label class="form-label">Tenant Name</label>
-                    <input type="text" class="form-input" id="tenantName" required placeholder="Enter tenant name">
+            <button class="modal-close" onclick="closeModal('markPaymentModal')">&#x2715;</button>
+        </div>
+        <div class="modal-body">
+            <input type="hidden" id="pmPropId">
+            <input type="hidden" id="pmRent">
+
+            <!-- Month selector -->
+            <div class="ms-label">
+                Select Months
+                <span class="ms-hint">Tap to select / deselect</span>
+            </div>
+            <div class="months-grid" id="pmMonthsGrid"></div>
+
+            <!-- Amount calculator -->
+            <div class="amt-calc">
+                <div class="amt-formula" id="amtFormula">No months selected</div>
+                <div class="amt-input-row">
+                    <span class="amt-input-label">Total ₹</span>
+                    <input type="number" class="form-input" id="pmAmount" required
+                           placeholder="0" style="flex:1;min-width:0;">
                 </div>
+            </div>
+
+            <!-- Payment details -->
+            <div class="form-grid">
                 <div class="form-row">
                     <div class="form-group">
-                        <label class="form-label">Property Type</label>
-                        <select class="form-select" id="propertyType" required>
-                            <option value="">Select type</option>
-                            <option value="commercial">Commercial</option>
-                            <option value="residential">Residential</option>
+                        <label class="form-label">Payment Date</label>
+                        <input type="date" class="form-input" id="pmDate" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Method</label>
+                        <select class="form-select" id="pmMethod" required>
+                            <option value="">Select</option>
+                            <option value="cash">Cash</option>
+                            <option value="bank_transfer">Bank Transfer</option>
+                            <option value="upi">UPI</option>
+                            <option value="check">Check</option>
                         </select>
                     </div>
-                    <div class="form-group">
-                        <label class="form-label">Unit Number</label>
-                        <input type="text" class="form-input" id="unitNumber" required placeholder="e.g., Unit 101">
-                    </div>
-                </div>
-                <div class="form-row">
-                    <div class="form-group">
-                        <label class="form-label">Monthly Rent (₹)</label>
-                        <input type="number" class="form-input" id="rentAmount" step="1" required placeholder="0">
-                    </div>
-                    <div class="form-group">
-                        <label class="form-label">Due Date (Day)</label>
-                        <input type="number" class="form-input" id="dueDate" min="1" max="31" required placeholder="e.g., 5">
-                    </div>
                 </div>
                 <div class="form-group">
-                    <label class="form-label">Contact (Optional)</label>
-                    <input type="text" class="form-input" id="tenantContact" placeholder="Phone or email">
+                    <label class="form-label">Notes (optional)</label>
+                    <input type="text" class="form-input" id="pmNotes" placeholder="Any notes...">
                 </div>
-                <button type="submit" class="btn btn-primary" style="width: 100%;">Add Property</button>
-            </form>
-        </div>
-    </div>
-
-    <!-- Mark Payment Modal -->
-    <div id="markPaymentModal" class="modal">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h2 class="modal-title">Mark Rent as Paid</h2>
-                <button class="close-btn" onclick="closeModal('markPaymentModal')">&times;</button>
             </div>
-            <div class="success-message" id="paymentSuccess">Payment recorded successfully!</div>
-            <form onsubmit="markPayment(event)">
-                <input type="hidden" id="paymentPropertyId">
-                <input type="hidden" id="paymentMonth">
-                
-                <div class="form-group">
-                    <label class="form-label">Tenant</label>
-                    <input type="text" class="form-input" id="paymentTenantName" readonly>
-                </div>
-                
-                <div class="form-group">
-                    <label class="form-label">Amount</label>
-                    <input type="text" class="form-input" id="paymentAmount" readonly>
-                </div>
-                
-                <div class="form-group">
-                    <label class="form-label">Payment Date</label>
-                    <input type="date" class="form-input" id="paymentDate" required>
-                </div>
-                
-                <div class="form-group">
-                    <label class="form-label">Payment Method</label>
-                    <select class="form-select" id="paymentMethod" required>
-                        <option value="">Select method</option>
-                        <option value="cash">Cash</option>
-                        <option value="bank_transfer">Bank Transfer</option>
-                        <option value="upi">UPI</option>
-                        <option value="check">Check</option>
-                    </select>
-                </div>
-                
-                <div class="form-group">
-                    <label class="form-label">Notes (Optional)</label>
-                    <input type="text" class="form-input" id="paymentNotes" placeholder="Add any notes">
-                </div>
-                
-                <button type="submit" class="btn btn-primary" style="width: 100%;">Confirm Payment</button>
-            </form>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-outline" onclick="closeModal('markPaymentModal')">Cancel</button>
+            <button class="btn btn-primary" onclick="markPayment(event)">Confirm Payment</button>
         </div>
     </div>
+</div>
 
-    <script>
-        // Firebase Configuration
-        const firebaseConfig = {
-            apiKey: "AIzaSyBLwV7eFQk0UrBAR8cef2g85QVDFqRadkM",
-            authDomain: "rent-tracker-10ff3.firebaseapp.com",
-            projectId: "rent-tracker-10ff3",
-            storageBucket: "rent-tracker-10ff3.firebasestorage.app",
-            messagingSenderId: "295400897663",
-            appId: "1:295400897663:web:f7207d7ecf188d5529d34a",
-            measurementId: "G-9MNPMFJGR7"
-        };
-
-        // Initialize Firebase
-        firebase.initializeApp(firebaseConfig);
-        const db = firebase.firestore();
-
-        // Collections
-        const propertiesCollection = db.collection('properties');
-        const paymentsCollection = db.collection('payments');
-
-        // Local state
-        let properties = [];
-        let payments = [];
-        let currentMonth = new Date();
-        let filterStartDate = null;
-        let filterEndDate = null;
-        let reportStartDate = null;
-        let reportEndDate = null;
-        let charts = {};
-
-        // Loading overlay
-        function showLoading() {
-            document.getElementById('loadingOverlay').classList.remove('hidden');
-        }
-
-        function hideLoading() {
-            document.getElementById('loadingOverlay').classList.add('hidden');
-        }
-
-        // Load data from Firestore
-        async function loadData() {
-            showLoading();
-            try {
-                // Load properties
-                const propertiesSnapshot = await propertiesCollection.orderBy('addedDate', 'desc').get();
-                properties = propertiesSnapshot.docs.map(doc => ({
-                    id: doc.id,
-                    ...doc.data()
-                }));
-
-                // Load payments
-                const paymentsSnapshot = await paymentsCollection.orderBy('recordedDate', 'desc').get();
-                payments = paymentsSnapshot.docs.map(doc => ({
-                    id: doc.id,
-                    ...doc.data()
-                }));
-
-                updateHeaderMonth();
-                renderAll();
-            } catch (error) {
-                console.error('Error loading data:', error);
-                alert('Error loading data. Please check your internet connection and Firebase setup.');
-            } finally {
-                hideLoading();
-            }
-        }
-
-        // Update header month
-        function updateHeaderMonth() {
-            const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-            document.getElementById('headerMonth').textContent = `${months[currentMonth.getMonth()]} ${currentMonth.getFullYear()}`;
-        }
-
-        // Switch tabs
-        function switchTab(tabName) {
-            document.querySelectorAll('.nav-tab').forEach(tab => tab.classList.remove('active'));
-            document.querySelectorAll('.content-section').forEach(section => section.classList.remove('active'));
-            
-            event.target.classList.add('active');
-            document.getElementById(tabName).classList.add('active');
-            
-            if (tabName === 'reports') {
-                setTimeout(() => updateReports(), 100);
-            }
-        }
-
-        // Modal functions
-        function openAddPropertyModal() {
-            document.getElementById('addPropertyModal').classList.add('active');
-        }
-
-        function openMarkPaymentModal(propertyId) {
-            const property = properties.find(p => p.id === propertyId);
-            if (!property) return;
-
-            document.getElementById('paymentPropertyId').value = propertyId;
-            document.getElementById('paymentMonth').value = getMonthKey(currentMonth);
-            document.getElementById('paymentTenantName').value = `${property.name} - ${property.unit}`;
-            document.getElementById('paymentAmount').value = `₹${property.rent}`;
-            document.getElementById('paymentDate').valueAsDate = new Date();
-            
-            document.getElementById('markPaymentModal').classList.add('active');
-        }
-
-        function closeModal(modalId) {
-            document.getElementById(modalId).classList.remove('active');
-            document.getElementById('propertySuccess')?.classList.remove('show');
-            document.getElementById('paymentSuccess')?.classList.remove('show');
-            
-            if (modalId === 'addPropertyModal') {
-                document.querySelector('#addPropertyModal form').reset();
-            } else if (modalId === 'markPaymentModal') {
-                document.querySelector('#markPaymentModal form').reset();
-            }
-        }
-
-        // Add property to Firestore
-        async function addProperty(event) {
-            event.preventDefault();
-            showLoading();
-            
-            try {
-                const property = {
-                    name: document.getElementById('tenantName').value.trim(),
-                    propertyType: document.getElementById('propertyType').value,
-                    unit: document.getElementById('unitNumber').value.trim(),
-                    rent: parseInt(document.getElementById('rentAmount').value),
-                    dueDate: parseInt(document.getElementById('dueDate').value),
-                    contact: document.getElementById('tenantContact').value.trim(),
-                    addedDate: firebase.firestore.FieldValue.serverTimestamp()
-                };
-                
-                await propertiesCollection.add(property);
-                
-                document.getElementById('propertySuccess').classList.add('show');
-                
-                setTimeout(async () => {
-                    closeModal('addPropertyModal');
-                    await loadData();
-                }, 1500);
-            } catch (error) {
-                console.error('Error adding property:', error);
-                alert('Error adding property. Please try again.');
-            } finally {
-                hideLoading();
-            }
-        }
-
-        // Mark payment in Firestore
-        async function markPayment(event) {
-            event.preventDefault();
-            showLoading();
-            
-            try {
-                const payment = {
-                    propertyId: document.getElementById('paymentPropertyId').value,
-                    month: document.getElementById('paymentMonth').value,
-                    amount: parseInt(document.getElementById('paymentAmount').value.replace('₹', '')),
-                    date: document.getElementById('paymentDate').value,
-                    method: document.getElementById('paymentMethod').value,
-                    notes: document.getElementById('paymentNotes').value.trim(),
-                    recordedDate: firebase.firestore.FieldValue.serverTimestamp()
-                };
-                
-                await paymentsCollection.add(payment);
-                
-                document.getElementById('paymentSuccess').classList.add('show');
-                
-                setTimeout(async () => {
-                    closeModal('markPaymentModal');
-                    await loadData();
-                }, 1500);
-            } catch (error) {
-                console.error('Error marking payment:', error);
-                alert('Error recording payment. Please try again.');
-            } finally {
-                hideLoading();
-            }
-        }
-
-        // Get month key
-        function getMonthKey(date) {
-            return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
-        }
-
-        // Check payment status
-        function getPaymentStatus(propertyId, monthKey) {
-            const payment = payments.find(p => p.propertyId === propertyId && p.month === monthKey);
-            
-            if (payment) {
-                return { status: 'paid', payment };
-            }
-            
-            const property = properties.find(p => p.id === propertyId);
-            if (!property) return { status: 'pending' };
-            
-            const today = new Date();
-            const monthDate = new Date(monthKey + '-01');
-            
-            if (monthDate.getMonth() === today.getMonth() && monthDate.getFullYear() === today.getFullYear()) {
-                if (today.getDate() > property.dueDate + 5) {
-                    return { status: 'overdue' };
-                }
-                return { status: 'pending' };
-            } else if (monthDate < today) {
-                return { status: 'overdue' };
-            }
-            
-            return { status: 'pending' };
-        }
-
-        // Calculate stats
-        function calculateStats(monthKey) {
-            let totalExpected = 0;
-            let totalReceived = 0;
-            
-            properties.forEach(property => {
-                totalExpected += property.rent;
-                const status = getPaymentStatus(property.id, monthKey);
-                if (status.status === 'paid') {
-                    totalReceived += property.rent;
-                }
-            });
-            
-            return {
-                totalExpected,
-                totalReceived,
-                owner1Share: totalReceived * 0.5,
-                owner2Share: totalReceived * 0.5,
-                owner1Expected: totalExpected * 0.5,
-                owner2Expected: totalExpected * 0.5
-            };
-        }
-
-        // Render dashboard stats
-        function renderDashboardStats() {
-            const monthKey = getMonthKey(currentMonth);
-            const stats = calculateStats(monthKey);
-            
-            document.getElementById('expectedAmount').textContent = `₹${stats.totalExpected}`;
-            document.getElementById('receivedAmount').textContent = `₹${stats.totalReceived}`;
-            document.getElementById('owner1Amount').textContent = `₹${stats.owner1Share}`;
-            document.getElementById('owner2Amount').textContent = `₹${stats.owner2Share}`;
-            document.getElementById('owner1Expected').textContent = `₹${stats.owner1Expected}`;
-            document.getElementById('owner2Expected').textContent = `₹${stats.owner2Expected}`;
-        }
-
-        // Render properties
-        function renderProperties() {
-            const container = document.getElementById('propertiesList');
-            document.getElementById('propertyCount').textContent = properties.length;
-            
-            if (properties.length === 0) {
-                container.innerHTML = `
-                    <div class="empty-state">
-                        <div class="empty-icon">🏠</div>
-                        <h3>No properties yet</h3>
-                        <p>Add your first property to start tracking rent</p>
+<!-- ── Add Property Modal ─────────────────────────────── -->
+<div id="addPropertyModal" class="modal-overlay">
+    <div class="modal-sheet">
+        <div class="modal-handle"></div>
+        <div class="modal-hd">
+            <div class="modal-title-wrap">
+                <div class="modal-title">Add Property</div>
+                <div class="modal-sub">New rental unit</div>
+            </div>
+            <button class="modal-close" onclick="closeModal('addPropertyModal')">&#x2715;</button>
+        </div>
+        <div class="modal-body">
+            <form id="addPropForm" onsubmit="addProperty(event)">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label class="form-label">Tenant Name</label>
+                        <input type="text" class="form-input" id="pName" required placeholder="Full name">
                     </div>
-                `;
-                return;
-            }
-            
-            const monthKey = getMonthKey(currentMonth);
-            let html = '';
-            
-            properties.forEach(property => {
-                const status = getPaymentStatus(property.id, monthKey);
-                const statusClass = status.status;
-                const statusText = status.status === 'paid' ? '✓ Paid' : 
-                                  status.status === 'pending' ? '⏱ Pending' : '⚠ Overdue';
-                
-                html += `
-                    <div class="tenant-card">
-                        <div class="tenant-header">
-                            <div class="tenant-info">
-                                <h4>${property.name}</h4>
-                                <p>${property.unit} • <span class="property-badge ${property.propertyType}">${property.propertyType}</span></p>
-                            </div>
-                            <div class="tenant-amount">
-                                <div class="tenant-rent">₹${property.rent}</div>
-                                <div class="tenant-share">Your share: ₹${property.rent * 0.5}</div>
-                            </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="form-label">Unit / Address</label>
+                            <input type="text" class="form-input" id="pUnit" required placeholder="Unit 101">
                         </div>
-                        <div class="tenant-meta">
-                            <div class="tenant-meta-item">
-                                📅 Due: ${property.dueDate}${getOrdinalSuffix(property.dueDate)}
-                            </div>
-                            ${property.contact ? `<div class="tenant-meta-item">📞 ${property.contact}</div>` : ''}
-                            <div class="tenant-meta-item">
-                                <span class="status-badge ${statusClass}">${statusText}</span>
-                            </div>
-                            ${status.status !== 'paid' ? 
-                                `<button class="btn btn-primary btn-small" onclick="openMarkPaymentModal('${property.id}')">Mark Paid</button>` :
-                                `<div class="tenant-meta-item" style="color: var(--primary-green); font-weight: 600;">Paid on ${new Date(status.payment.date).toLocaleDateString('en-IN')}</div>`
-                            }
+                        <div class="form-group">
+                            <label class="form-label">Type</label>
+                            <select class="form-select" id="pType" required>
+                                <option value="">Select</option>
+                                <option value="residential">Residential</option>
+                                <option value="commercial">Commercial</option>
+                            </select>
                         </div>
                     </div>
-                `;
-            });
-            
-            container.innerHTML = html;
-        }
-
-        // Date filter functions
-        function applyDateFilter() {
-            filterStartDate = document.getElementById('filterStartDate').value;
-            filterEndDate = document.getElementById('filterEndDate').value;
-            renderPaymentHistory();
-        }
-
-        function clearDateFilter() {
-            filterStartDate = null;
-            filterEndDate = null;
-            document.getElementById('filterStartDate').value = '';
-            document.getElementById('filterEndDate').value = '';
-            renderPaymentHistory();
-        }
-
-        // Render payment history
-        function renderPaymentHistory() {
-            const container = document.getElementById('paymentsList');
-            
-            if (payments.length === 0) {
-                container.innerHTML = `
-                    <div class="empty-state">
-                        <div class="empty-icon">💳</div>
-                        <h3>No payments yet</h3>
-                        <p>Payment history will appear here</p>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="form-label">Monthly Rent (₹)</label>
+                            <input type="number" class="form-input" id="pRent" required placeholder="0" min="0">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Due Date (day)</label>
+                            <input type="number" class="form-input" id="pDue" required placeholder="1–31" min="1" max="31">
+                        </div>
                     </div>
-                `;
-                return;
-            }
-            
-            let filteredPayments = [...payments];
-            
-            // Apply date filter
-            if (filterStartDate && filterEndDate) {
-                filteredPayments = filteredPayments.filter(p => {
-                    const paymentDate = new Date(p.date);
-                    return paymentDate >= new Date(filterStartDate) && paymentDate <= new Date(filterEndDate);
-                });
-            }
-            
-            filteredPayments.sort((a, b) => new Date(b.date) - new Date(a.date));
-            
-            if (filteredPayments.length === 0) {
-                container.innerHTML = `
-                    <div class="empty-state">
-                        <div class="empty-icon">🔍</div>
-                        <h3>No payments found</h3>
-                        <p>No payments in the selected date range</p>
-                    </div>
-                `;
-                return;
-            }
-            
-            let html = `
-                <table class="payment-table">
-                    <thead>
-                        <tr>
-                            <th>Date</th>
-                            <th>Tenant</th>
-                            <th>Amount</th>
-                            <th>Method</th>
-                            <th>Your Share</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-            `;
-            
-            filteredPayments.forEach(payment => {
-                const property = properties.find(p => p.id === payment.propertyId);
-                if (!property) return;
-                
-                html += `
-                    <tr>
-                        <td>${new Date(payment.date).toLocaleDateString('en-IN')}</td>
-                        <td>
-                            <strong>${property.name}</strong><br>
-                            <small style="color: var(--text-gray);">${property.unit}</small>
-                        </td>
-                        <td><strong style="color: var(--primary-green);">₹${payment.amount}</strong></td>
-                        <td><span class="property-badge ${property.propertyType}">${payment.method.toUpperCase()}</span></td>
-                        <td><strong style="color: var(--primary-green);">₹${payment.amount * 0.5}</strong></td>
-                    </tr>
-                `;
-            });
-            
-            html += '</tbody></table>';
-            container.innerHTML = html;
-        }
-
-        // Update reports
-        function updateReports() {
-            reportStartDate = document.getElementById('reportStartDate').value;
-            reportEndDate = document.getElementById('reportEndDate').value;
-            renderReports();
-        }
-
-        function clearReportFilter() {
-            reportStartDate = null;
-            reportEndDate = null;
-            document.getElementById('reportStartDate').value = '';
-            document.getElementById('reportEndDate').value = '';
-            renderReports();
-        }
-
-        // Render reports with charts
-        function renderReports() {
-            let filteredPayments = [...payments];
-            
-            // Apply date filter
-            if (reportStartDate && reportEndDate) {
-                filteredPayments = filteredPayments.filter(p => {
-                    const paymentDate = new Date(p.date);
-                    return paymentDate >= new Date(reportStartDate) && paymentDate <= new Date(reportEndDate);
-                });
-            }
-            
-            // Calculate totals
-            let totalCollected = 0;
-            let commercialCollected = 0;
-            let residentialCollected = 0;
-            let paidCount = 0;
-            let pendingCount = 0;
-            let overdueCount = 0;
-            
-            filteredPayments.forEach(payment => {
-                const property = properties.find(p => p.id === payment.propertyId);
-                if (property) {
-                    totalCollected += payment.amount;
-                    if (property.propertyType === 'commercial') {
-                        commercialCollected += payment.amount;
-                    } else {
-                        residentialCollected += payment.amount;
-                    }
-                }
-            });
-            
-            // Count current status
-            const monthKey = getMonthKey(currentMonth);
-            properties.forEach(property => {
-                const status = getPaymentStatus(property.id, monthKey);
-                if (status.status === 'paid') paidCount++;
-                else if (status.status === 'pending') pendingCount++;
-                else overdueCount++;
-            });
-            
-            // Destroy old charts
-            Object.values(charts).forEach(chart => {
-                if (chart) chart.destroy();
-            });
-            
-            // Collection Overview Chart
-            const collectionCtx = document.getElementById('collectionChart').getContext('2d');
-            charts.collection = new Chart(collectionCtx, {
-                type: 'doughnut',
-                data: {
-                    labels: ['Collected', 'Pending'],
-                    datasets: [{
-                        data: [totalCollected, properties.reduce((sum, p) => sum + p.rent, 0) - totalCollected],
-                        backgroundColor: ['#10b981', '#e5e7eb'],
-                        borderWidth: 0
-                    }]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: {
-                        legend: {
-                            position: 'bottom'
-                        }
-                    }
-                }
-            });
-            
-            // Property Breakdown Chart
-            const propertyCtx = document.getElementById('propertyChart').getContext('2d');
-            charts.property = new Chart(propertyCtx, {
-                type: 'bar',
-                data: {
-                    labels: ['Commercial', 'Residential'],
-                    datasets: [{
-                        label: 'Collected',
-                        data: [commercialCollected, residentialCollected],
-                        backgroundColor: '#10b981'
-                    }]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: {
-                        legend: {
-                            display: false
-                        }
-                    },
-                    scales: {
-                        y: {
-                            beginAtZero: true
-                        }
-                    }
-                }
-            });
-            
-            // Monthly Trend Chart
-            const monthlyData = {};
-            filteredPayments.forEach(payment => {
-                const month = payment.date.substring(0, 7);
-                monthlyData[month] = (monthlyData[month] || 0) + payment.amount;
-            });
-            
-            const trendCtx = document.getElementById('trendChart').getContext('2d');
-            charts.trend = new Chart(trendCtx, {
-                type: 'line',
-                data: {
-                    labels: Object.keys(monthlyData).sort(),
-                    datasets: [{
-                        label: 'Monthly Collection',
-                        data: Object.keys(monthlyData).sort().map(m => monthlyData[m]),
-                        borderColor: '#10b981',
-                        backgroundColor: 'rgba(16, 185, 129, 0.1)',
-                        tension: 0.4,
-                        fill: true
-                    }]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: {
-                        legend: {
-                            display: false
-                        }
-                    },
-                    scales: {
-                        y: {
-                            beginAtZero: true
-                        }
-                    }
-                }
-            });
-            
-            // Status Chart
-            const statusCtx = document.getElementById('statusChart').getContext('2d');
-            charts.status = new Chart(statusCtx, {
-                type: 'pie',
-                data: {
-                    labels: ['Paid', 'Pending', 'Overdue'],
-                    datasets: [{
-                        data: [paidCount, pendingCount, overdueCount],
-                        backgroundColor: ['#10b981', '#fbbf24', '#ef4444'],
-                        borderWidth: 0
-                    }]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: {
-                        legend: {
-                            position: 'bottom'
-                        }
-                    }
-                }
-            });
-            
-            // Stats summary
-            const statsHTML = `
-                <div class="stats-row" style="margin-top: 32px;">
-                    <div class="stat-card" style="background: #f9fafb; color: var(--text-dark);">
-                        <div class="stat-label" style="color: var(--text-gray);">Total Collected</div>
-                        <div class="stat-value" style="color: var(--primary-green);">₹${totalCollected}</div>
-                        <div class="stat-label" style="color: var(--text-gray);">${filteredPayments.length} payments</div>
-                    </div>
-                    <div class="stat-card" style="background: #f9fafb; color: var(--text-dark);">
-                        <div class="stat-label" style="color: var(--text-gray);">Your Total Share</div>
-                        <div class="stat-value" style="color: var(--primary-green);">₹${totalCollected * 0.5}</div>
-                        <div class="stat-label" style="color: var(--text-gray);">50% ownership</div>
+                    <div class="form-group">
+                        <label class="form-label">Contact (optional)</label>
+                        <input type="text" class="form-input" id="pContact" placeholder="Phone or email">
                     </div>
                 </div>
-            `;
-            
-            document.getElementById('reportStats').innerHTML = statsHTML;
+            </form>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-outline" onclick="closeModal('addPropertyModal')">Cancel</button>
+            <button class="btn btn-primary" onclick="addProperty(event)">Add Property</button>
+        </div>
+    </div>
+</div>
+
+<!-- ── Firebase + App Logic ───────────────────────────── -->
+<script>
+    // ── Firebase init ──────────────────────────────────
+    firebase.initializeApp({
+        apiKey:            "AIzaSyBLwV7eFQk0UrBAR8cef2g85QVDFqRadkM",
+        authDomain:        "rent-tracker-10ff3.firebaseapp.com",
+        projectId:         "rent-tracker-10ff3",
+        storageBucket:     "rent-tracker-10ff3.firebasestorage.app",
+        messagingSenderId: "295400897663",
+        appId:             "1:295400897663:web:f7207d7ecf188d5529d34a"
+    });
+    const db = firebase.firestore();
+    const propsCol = db.collection('properties');
+    const paysCol  = db.collection('payments');
+
+    // ── State ──────────────────────────────────────────
+    let properties  = [];
+    let payments    = [];
+    let currentMonth = new Date();
+    let viewMode    = 'month';     // 'month' | 'range'
+    let rStart = new Date(new Date().getFullYear(), new Date().getMonth() - 2, 1);
+    let rEnd   = new Date();
+    let histFilter  = 'all';
+    let chartMonthly = null;
+    let chartProperty = null;
+
+    // ── Utilities ──────────────────────────────────────
+    function mKey(d) {
+        return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+    }
+    function mLabel(mk) {
+        const [y,m] = mk.split('-');
+        return new Date(+y,+m-1,1).toLocaleString('default',{month:'short',year:'2-digit'});
+    }
+    function mShort(mk) {
+        const [y,m] = mk.split('-');
+        return new Date(+y,+m-1,1).toLocaleString('default',{month:'short'});
+    }
+    function mYear(mk) {
+        return mk.split('-')[0].slice(2);
+    }
+    function fullMonthLabel(d) {
+        return d.toLocaleString('default',{month:'long',year:'numeric'});
+    }
+    function monthsInRange(s,e) {
+        const out = [];
+        let c = new Date(s.getFullYear(), s.getMonth(), 1);
+        const end = new Date(e.getFullYear(), e.getMonth(), 1);
+        while (c <= end) { out.push(mKey(c)); c = new Date(c.getFullYear(), c.getMonth()+1, 1); }
+        return out;
+    }
+    function ord(n) { const s=['th','st','nd','rd'],v=n%100; return s[(v-20)%10]||s[v]||s[0]; }
+    function cur(n) { return '₹'+Number(n).toLocaleString('en-IN'); }
+    function initials(name) { return name.split(' ').slice(0,2).map(w=>w[0]).join('').toUpperCase(); }
+    function activeMonths() {
+        return viewMode==='range' ? monthsInRange(rStart,rEnd) : [mKey(currentMonth)];
+    }
+
+    // ── UI helpers ─────────────────────────────────────
+    function showLoad() { document.getElementById('loadingOverlay').classList.add('active'); }
+    function hideLoad() { document.getElementById('loadingOverlay').classList.remove('active'); }
+    function showToast(msg) {
+        document.getElementById('toastMsg').textContent = msg;
+        const t = document.getElementById('toast');
+        t.classList.add('show');
+        setTimeout(()=>t.classList.remove('show'), 2800);
+    }
+    function openModal(id)  { document.getElementById(id).classList.add('active'); }
+    function closeModal(id) { document.getElementById(id).classList.remove('active'); }
+
+    // ── Tab switching ──────────────────────────────────
+    function switchTab(tab) {
+        document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+        document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+        document.getElementById('tab-'+tab).classList.add('active');
+        document.getElementById('panel-'+tab).classList.add('active');
+        if (tab==='reports') renderReports();
+    }
+
+    // ── View mode ──────────────────────────────────────
+    function setViewMode(mode) {
+        viewMode = mode;
+        document.getElementById('btnMonth').classList.toggle('active', mode==='month');
+        document.getElementById('btnRange').classList.toggle('active', mode==='range');
+        document.getElementById('monthSel').style.display = mode==='month' ? 'flex' : 'none';
+        document.getElementById('rangeSel').classList.toggle('visible', mode==='range');
+        renderAll();
+    }
+
+    // ── Month navigation ───────────────────────────────
+    function navMonth(dir) {
+        currentMonth = new Date(currentMonth.getFullYear(), currentMonth.getMonth()+dir, 1);
+        renderAll();
+    }
+
+    function onRangeChange() {
+        const sv = document.getElementById('rangeStart').value;
+        const ev = document.getElementById('rangeEnd').value;
+        if (!sv || !ev) return;
+        const [sy,sm] = sv.split('-'); const [ey,em] = ev.split('-');
+        rStart = new Date(+sy,+sm-1,1);
+        rEnd   = new Date(+ey,+em-1,1);
+        if (rStart > rEnd) rEnd = rStart;
+        renderAll();
+    }
+
+    function populateRangeSelects() {
+        const today = new Date();
+        const opts = [];
+        for (let i=-11; i<=6; i++) {
+            const d = new Date(today.getFullYear(), today.getMonth()+i, 1);
+            const k = mKey(d);
+            opts.push(`<option value="${k}">${d.toLocaleString('default',{month:'long',year:'numeric'})}</option>`);
+        }
+        const html = opts.join('');
+        document.getElementById('rangeStart').innerHTML = html;
+        document.getElementById('rangeEnd').innerHTML   = html;
+        // Set defaults
+        document.getElementById('rangeStart').value = mKey(rStart);
+        document.getElementById('rangeEnd').value   = mKey(rEnd);
+    }
+
+    // ── Load data ──────────────────────────────────────
+    async function loadData() {
+        showLoad();
+        try {
+            const [pSnap, paySnap] = await Promise.all([
+                propsCol.orderBy('addedDate','asc').get(),
+                paysCol.orderBy('recordedDate','desc').get()
+            ]);
+            properties = pSnap.docs.map(d=>({id:d.id,...d.data()}));
+            payments   = paySnap.docs.map(d=>({id:d.id,...d.data()}));
+            renderAll();
+        } catch(e) {
+            console.error('loadData error', e);
+        } finally {
+            hideLoad();
+        }
+    }
+
+    // ── Payment status ─────────────────────────────────
+    function payStatus(propId, mk) {
+        const pay = payments.find(p => {
+            if (p.propertyId !== propId) return false;
+            if (p.months && p.months.includes(mk)) return true;
+            if (p.month  && p.month === mk)         return true;
+            return false;
+        });
+        if (pay) return { status:'paid', payment:pay };
+
+        const prop = properties.find(p=>p.id===propId);
+        if (!prop) return { status:'pending' };
+
+        const today = new Date();
+        const md = new Date(mk+'-01');
+        if (md.getMonth()===today.getMonth() && md.getFullYear()===today.getFullYear()) {
+            return today.getDate() > prop.dueDate+5 ? {status:'overdue'} : {status:'pending'};
+        }
+        return md < today ? {status:'overdue'} : {status:'pending'};
+    }
+
+    // ── Stats ──────────────────────────────────────────
+    function calcStats(mks) {
+        let expected=0, paidCnt=0, pendCnt=0, ovdCnt=0;
+        mks.forEach(mk => {
+            properties.forEach(p => {
+                expected += p.rent;
+                const s = payStatus(p.id, mk).status;
+                if (s==='paid') paidCnt++;
+                else if (s==='overdue') ovdCnt++;
+                else pendCnt++;
+            });
+        });
+
+        const seen = new Set();
+        let collected = 0;
+        payments.forEach(p => {
+            const pMonths = p.months || (p.month ? [p.month] : []);
+            if (pMonths.some(m=>mks.includes(m)) && !seen.has(p.id)) {
+                seen.add(p.id);
+                collected += (p.amount || 0);
+            }
+        });
+
+        const total = mks.length * properties.length;
+        const rate  = total > 0 ? Math.round((paidCnt/total)*100) : 0;
+        return { expected, collected, pending: Math.max(0, expected-collected),
+                 rate, paidCnt, pendCnt, ovdCnt, total };
+    }
+
+    // ── Render all ─────────────────────────────────────
+    function renderAll() {
+        // Period label
+        if (viewMode==='month') {
+            document.getElementById('monthLabel').textContent = fullMonthLabel(currentMonth);
+        }
+        const mks = activeMonths();
+        renderStats(mks);
+        renderProperties(mks);
+        renderHistory(histFilter);
+    }
+
+    function renderStats(mks) {
+        const s = calcStats(mks);
+        document.getElementById('sExp').textContent  = cur(s.expected);
+        document.getElementById('sExpSub').textContent = `${properties.length} propert${properties.length===1?'y':'ies'}`;
+        document.getElementById('sCol').textContent  = cur(s.collected);
+        document.getElementById('sColSub').textContent = `${s.paidCnt} paid`;
+        document.getElementById('sPend').textContent = cur(s.pending);
+        document.getElementById('sPendSub').textContent = `${s.pendCnt+s.ovdCnt} remaining`;
+        document.getElementById('sRate').textContent = `${s.rate}%`;
+        document.getElementById('sRateSub').textContent = mks.length>1 ? `${mks.length} months` : 'This month';
+    }
+
+    // ── Properties ─────────────────────────────────────
+    function renderProperties(mks) {
+        const cont = document.getElementById('propList');
+        document.getElementById('propCount').textContent = properties.length;
+
+        if (properties.length === 0) {
+            cont.innerHTML = `<div class="empty-state"><div class="empty-icon">🏠</div>
+                <h3>No properties yet</h3><p>Tap "+ Add Property" to get started</p></div>`;
+            return;
         }
 
-        // Helper
-        function getOrdinalSuffix(day) {
-            if (day > 3 && day < 21) return 'th';
-            switch (day % 10) {
-                case 1: return 'st';
-                case 2: return 'nd';
-                case 3: return 'rd';
-                default: return 'th';
+        const isRange = viewMode === 'range';
+        const singleMk = mKey(currentMonth);
+
+        cont.innerHTML = properties.map(prop => {
+            const init    = initials(prop.name);
+            const avClass = prop.propertyType === 'commercial' ? 'com' : '';
+            const ps      = isRange ? payStatus(prop.id, mKey(rEnd)) : payStatus(prop.id, singleMk);
+
+            const statusText = ps.status==='paid' ? '✓ Paid' : ps.status==='overdue' ? '⚠ Overdue' : '⏱ Pending';
+            const paidDate   = ps.status==='paid' && ps.payment
+                ? `Paid ${new Date(ps.payment.date).toLocaleDateString('en-IN',{day:'numeric',month:'short'})}`
+                : '';
+
+            // Period pills
+            const periodRow = isRange ? `
+                <div class="period-row">
+                    <span class="period-lbl">Period</span>
+                    ${mks.map(mk => {
+                        const st = payStatus(prop.id, mk);
+                        return `<span class="mpill ${st.status}"
+                            onclick="openPayModal('${prop.id}','${mk}')"
+                            title="${mLabel(mk)}: ${st.status}">${mShort(mk)}</span>`;
+                    }).join('')}
+                </div>` : '';
+
+            // Mark paid button: show if single-month unpaid, or always in range mode
+            const markBtn = (isRange || ps.status !== 'paid')
+                ? `<button class="btn btn-primary btn-sm" onclick="openPayModal('${prop.id}')">Mark Paid</button>`
+                : '';
+
+            return `
+            <div class="prop-card">
+                <div class="prop-top">
+                    <div class="prop-avatar ${avClass}">${init}</div>
+                    <div class="prop-info">
+                        <div class="prop-name">${prop.name}</div>
+                        <div class="prop-meta">
+                            <span class="prop-unit">${prop.unit}</span>
+                            <span class="type-badge ${prop.propertyType}">${prop.propertyType}</span>
+                        </div>
+                    </div>
+                    <div class="prop-rent-block">
+                        <div class="prop-rent">${cur(prop.rent)}</div>
+                        <div class="prop-share">Your: ${cur(prop.rent*0.5)}</div>
+                    </div>
+                </div>
+                ${periodRow}
+                <div class="prop-bottom">
+                    <div class="detail-chips">
+                        <span class="d-chip">📅 ${prop.dueDate}${ord(prop.dueDate)}</span>
+                        ${prop.contact ? `<span class="d-chip">📞 ${prop.contact}</span>` : ''}
+                        ${!isRange ? `<span class="sbadge ${ps.status}">${statusText}</span>` : ''}
+                        ${paidDate && !isRange ? `<span class="d-chip" style="color:var(--green-600);font-weight:700">${paidDate}</span>` : ''}
+                    </div>
+                    <div class="prop-actions">
+                        ${markBtn}
+                        <button class="btn-ghost" onclick="deleteProp('${prop.id}')" title="Delete">🗑</button>
+                    </div>
+                </div>
+            </div>`;
+        }).join('');
+    }
+
+    // ── Payment modal ──────────────────────────────────
+    function openPayModal(propId, preMonth) {
+        const prop = properties.find(p=>p.id===propId);
+        if (!prop) return;
+
+        document.getElementById('pmPropId').value = propId;
+        document.getElementById('pmRent').value   = prop.rent;
+        document.getElementById('pmSub').textContent = `${prop.name} · ${prop.unit}`;
+
+        // Build month grid: show range months (if range) OR -3 to +2 from base
+        const grid = document.getElementById('pmMonthsGrid');
+        grid.innerHTML = '';
+
+        let showMonths = [];
+        if (viewMode === 'range') {
+            // Show all months in range + 1 buffer on each side
+            const extS = new Date(rStart.getFullYear(), rStart.getMonth()-1, 1);
+            const extE = new Date(rEnd.getFullYear(),   rEnd.getMonth()+1,   1);
+            showMonths = monthsInRange(extS, extE).slice(0, 8);
+        } else {
+            const base = preMonth ? new Date(preMonth+'-01') : new Date(currentMonth);
+            for (let i=-3; i<=2; i++) {
+                showMonths.push(mKey(new Date(base.getFullYear(), base.getMonth()+i, 1)));
             }
         }
 
-        // Render all
-        function renderAll() {
-            renderDashboardStats();
-            renderProperties();
-            renderPaymentHistory();
-            if (document.getElementById('reports').classList.contains('active')) {
-                renderReports();
-            }
+        const defaultSel = preMonth || mKey(currentMonth);
+
+        showMonths.forEach(mk => {
+            const st   = payStatus(propId, mk).status;
+            const dotCl = st==='paid' ? 'paid' : st==='overdue' ? 'overdue' : '';
+            const isSel = (mk === defaultSel);
+
+            const lbl = document.createElement('label');
+            lbl.className = `mcb-label${isSel?' chk':''}`;
+            lbl.innerHTML = `
+                <input type="checkbox" name="pmMonths" value="${mk}" ${isSel?'checked':''}>
+                <div class="mcb-tick">✓</div>
+                <div class="mcb-mname">${mShort(mk)}</div>
+                <div class="mcb-year">'${mYear(mk)}</div>
+                <div class="mcb-dot ${dotCl}"></div>`;
+
+            lbl.addEventListener('click', function(e) {
+                e.preventDefault();
+                const cb = this.querySelector('input');
+                cb.checked = !cb.checked;
+                this.classList.toggle('chk', cb.checked);
+                recalcAmount(prop.rent);
+            });
+            grid.appendChild(lbl);
+        });
+
+        document.getElementById('pmDate').valueAsDate = new Date();
+        document.getElementById('pmMethod').value = '';
+        document.getElementById('pmNotes').value  = '';
+        recalcAmount(prop.rent);
+        openModal('markPaymentModal');
+    }
+
+    function recalcAmount(rent) {
+        const checked = document.querySelectorAll('input[name="pmMonths"]:checked');
+        const n = checked.length;
+        const total = rent * n;
+        document.getElementById('pmAmount').value = total || '';
+        document.getElementById('amtFormula').textContent = n === 0
+            ? 'No months selected'
+            : `${n} month${n>1?'s':''} × ${cur(rent)} = ${cur(total)}`;
+    }
+
+    // ── Save payment ───────────────────────────────────
+    async function markPayment(e) {
+        if (e) e.preventDefault();
+
+        const checked = Array.from(document.querySelectorAll('input[name="pmMonths"]:checked'));
+        const selMonths = checked.map(c=>c.value);
+        if (selMonths.length === 0) { alert('Select at least one month.'); return; }
+
+        const method = document.getElementById('pmMethod').value;
+        if (!method) { alert('Select a payment method.'); return; }
+
+        showLoad();
+        try {
+            await paysCol.add({
+                propertyId:   document.getElementById('pmPropId').value,
+                months:       selMonths,
+                amount:       parseInt(String(document.getElementById('pmAmount').value).replace(/\D/g,'')),
+                date:         document.getElementById('pmDate').value,
+                method,
+                notes:        document.getElementById('pmNotes').value.trim(),
+                recordedDate: firebase.firestore.FieldValue.serverTimestamp()
+            });
+            closeModal('markPaymentModal');
+            await loadData();
+            showToast(`✓ Payment recorded for ${selMonths.map(mLabel).join(', ')}`);
+        } catch(err) {
+            console.error(err);
+            alert('Error recording payment. Please try again.');
+        } finally {
+            hideLoad();
+        }
+    }
+
+    // ── History ────────────────────────────────────────
+    function renderHistory(filter) {
+        histFilter = filter || 'all';
+        const cont = document.getElementById('histList');
+        const fb   = document.getElementById('filterBar');
+
+        // Rebuild filter chips
+        const allChip  = `<button class="fchip${histFilter==='all'?' active':''}" onclick="filterHist('all',this)">All</button>`;
+        const propChips = properties.map(p=>
+            `<button class="fchip${histFilter===p.id?' active':''}" onclick="filterHist('${p.id}',this)">${p.name}</button>`
+        ).join('');
+        fb.innerHTML = allChip + propChips;
+
+        const filtered = histFilter==='all' ? payments : payments.filter(p=>p.propertyId===histFilter);
+
+        if (filtered.length === 0) {
+            cont.innerHTML = `<div class="empty-state"><div class="empty-icon">📋</div>
+                <h3>No payments yet</h3><p>Payment history will appear here</p></div>`;
+            return;
         }
 
-        // Close modal on outside click
-        window.onclick = function(event) {
-            if (event.target.classList.contains('modal')) {
-                event.target.classList.remove('active');
-            }
+        const methods = {cash:'Cash',bank_transfer:'Bank Transfer',upi:'UPI',check:'Check'};
+
+        cont.innerHTML = filtered.map(pay => {
+            const prop    = properties.find(p=>p.id===pay.propertyId);
+            const name    = prop ? `${prop.name} · ${prop.unit}` : 'Unknown Property';
+            const months  = pay.months || (pay.month ? [pay.month] : []);
+            const dateStr = pay.date
+                ? new Date(pay.date).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})
+                : 'N/A';
+
+            return `
+            <div class="hist-card">
+                <div class="hist-header">
+                    <span class="hist-date">${dateStr}</span>
+                    <span class="method-tag">${methods[pay.method]||pay.method||'—'}</span>
+                </div>
+                <div class="hist-body">
+                    <div class="hist-prop">${name}</div>
+                    <div class="hist-months">
+                        ${months.map(m=>`<span class="hist-month-tag">${mLabel(m)}</span>`).join('')}
+                    </div>
+                    <div class="hist-amount">${cur(pay.amount||0)}</div>
+                    ${pay.notes ? `<div class="hist-notes">${pay.notes}</div>` : ''}
+                </div>
+            </div>`;
+        }).join('');
+    }
+
+    function filterHist(filter, btn) {
+        document.querySelectorAll('.fchip').forEach(c=>c.classList.remove('active'));
+        if (btn) btn.classList.add('active');
+        renderHistory(filter);
+    }
+
+    // ── Reports ────────────────────────────────────────
+    function renderReports() {
+        renderMonthlyChart();
+        renderPropertyChart();
+    }
+
+    function renderMonthlyChart() {
+        const ctx = document.getElementById('chartMonthly').getContext('2d');
+        if (chartMonthly) chartMonthly.destroy();
+
+        const today = new Date();
+        const labels = [], data = [];
+        for (let i=5; i>=0; i--) {
+            const d = new Date(today.getFullYear(), today.getMonth()-i, 1);
+            const mk = mKey(d);
+            labels.push(d.toLocaleString('default',{month:'short'}));
+            let total = 0;
+            payments.forEach(p => {
+                const pm = p.months || (p.month ? [p.month] : []);
+                if (pm.includes(mk)) total += (p.amount||0);
+            });
+            data.push(total);
         }
 
-        // Initialize app
-        window.addEventListener('load', loadData);
-    </script>
+        chartMonthly = new Chart(ctx, {
+            type: 'bar',
+            data: { labels, datasets:[{ label:'Collected (₹)', data,
+                backgroundColor:'rgba(22,163,74,.85)', borderColor:'#16a34a',
+                borderWidth:2, borderRadius:8, borderSkipped:false }] },
+            options: {
+                responsive:true,
+                plugins:{ legend:{display:false},
+                    tooltip:{ callbacks:{ label: c=>'₹'+c.raw.toLocaleString('en-IN') } } },
+                scales:{
+                    y:{ beginAtZero:true, grid:{color:'#f1f5f9'},
+                        ticks:{ callback: v=>'₹'+(v/1000)+'k' } },
+                    x:{ grid:{display:false} }
+                }
+            }
+        });
+    }
+
+    function renderPropertyChart() {
+        const ctx = document.getElementById('chartProperty').getContext('2d');
+        if (chartProperty) chartProperty.destroy();
+        if (properties.length === 0) return;
+
+        const today = new Date();
+        const recentMks = [];
+        for (let i=2; i>=0; i--) recentMks.push(mKey(new Date(today.getFullYear(), today.getMonth()-i, 1)));
+
+        const colors = ['#16a34a','#0ea5e9','#f59e0b','#ef4444','#8b5cf6','#06b6d4','#f97316','#84cc16'];
+
+        const labels = properties.map(p=>p.name);
+        const data   = properties.map(prop => {
+            let total = 0;
+            payments.forEach(p => {
+                if (p.propertyId !== prop.id) return;
+                const pm = p.months || (p.month ? [p.month] : []);
+                if (pm.some(m=>recentMks.includes(m))) total += (p.amount||0);
+            });
+            return total;
+        });
+
+        chartProperty = new Chart(ctx, {
+            type:'doughnut',
+            data:{ labels, datasets:[{data, backgroundColor:colors.slice(0,properties.length),
+                borderWidth:0, hoverOffset:8 }] },
+            options:{
+                responsive:true,
+                plugins:{ legend:{ position:'bottom', labels:{padding:16,font:{size:12}} },
+                    tooltip:{ callbacks:{ label: c=>`${c.label}: ₹${c.raw.toLocaleString('en-IN')}` } } }
+            }
+        });
+    }
+
+    // ── Add property ───────────────────────────────────
+    async function addProperty(e) {
+        if (e) e.preventDefault();
+        showLoad();
+        try {
+            await propsCol.add({
+                name:         document.getElementById('pName').value.trim(),
+                unit:         document.getElementById('pUnit').value.trim(),
+                propertyType: document.getElementById('pType').value,
+                rent:         parseInt(document.getElementById('pRent').value),
+                dueDate:      parseInt(document.getElementById('pDue').value),
+                contact:      document.getElementById('pContact').value.trim(),
+                addedDate:    firebase.firestore.FieldValue.serverTimestamp()
+            });
+            document.getElementById('addPropForm').reset();
+            closeModal('addPropertyModal');
+            await loadData();
+            showToast('✓ Property added');
+        } catch(err) {
+            console.error(err);
+            alert('Error adding property. Please try again.');
+        } finally {
+            hideLoad();
+        }
+    }
+
+    // ── Delete property ────────────────────────────────
+    async function deleteProp(id) {
+        if (!confirm('Delete this property? Payment records will be kept in history.')) return;
+        showLoad();
+        try {
+            await propsCol.doc(id).delete();
+            await loadData();
+            showToast('Property deleted');
+        } catch(err) {
+            console.error(err);
+            alert('Error deleting property.');
+        } finally {
+            hideLoad();
+        }
+    }
+
+    // ── Init ───────────────────────────────────────────
+    document.addEventListener('DOMContentLoaded', async () => {
+        populateRangeSelects();
+        setViewMode('month');
+        await loadData();
+    });
+
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('/service-worker.js');
+    }
+</script>
 </body>
 </html>
